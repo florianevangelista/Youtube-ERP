@@ -10,6 +10,7 @@ const SOURCES: (() => Promise<{ default: HandlerMap }>)[] = [
   () => import("@/core/engine/jobs"),
   () => import("@/core/library/jobs"),
   () => import("@/core/learning/jobs"),
+  () => import("@/core/contents/jobs"),
   () => import("@/platforms/youtube/jobs"),
   () => import("@/platforms/instagram/jobs"),
   () => import("@/platforms/tiktok/jobs"),
