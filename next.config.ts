@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   // Cache Components / Partial Prefetching are left off on purpose.
   cacheComponents: false,
   partialPrefetching: false,
+  // Prompt files are read from disk at runtime by runPrompt().
+  outputFileTracingIncludes: {
+    "/**": ["./prompts/**/*.md"],
+  },
   experimental: {
     serverActions: {
       bodySizeLimit: "25mb",

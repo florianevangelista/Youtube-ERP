@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmtDateTime, fmtEuro, fmtInt } from "@/lib/format";
+import { daysAgoIso } from "@/lib/dates";
 import { cancelJobAction, retryJobAction, runSchedulerAction, runWorkerNowAction, saveModelsAction } from "./actions";
 
 export const maxDuration = 60;
@@ -34,14 +35,14 @@ const JOB_STATUS: Record<string, string> = { pending: "en attente", running: "en
 export default async function GlobalSettingsPage() {
   await requireAdmin();
   const admin = createAdminClient();
-  const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const since30 = daysAgoIso(30);
   const [models, quotas, history, { data: calls }, { data: jobs }, { data: jobCounts }] = await Promise.all([
     resolveAllModels(),
     getQuotaUsageToday(),
     getQuotaHistory(14),
     admin.from("llm_calls").select("module, prompt_key, model, status, cost_estimate, input_tokens, output_tokens, created_at").gte("created_at", since30).limit(10000),
     admin.from("jobs").select("id, type, status, attempts, max_attempts, last_error, run_after, updated_at, brand_id").in("status", ["pending", "running", "failed"]).order("updated_at", { ascending: false }).limit(60),
-    admin.from("jobs").select("status").gte("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString()).limit(20000),
+    admin.from("jobs").select("status").gte("created_at", daysAgoIso(7)).limit(20000),
   ]);
   const counts = (jobCounts ?? []).reduce<Record<string, number>>((m, j) => ({ ...m, [j.status]: (m[j.status] ?? 0) + 1 }), {});
   const byPrompt = new Map<string, { calls: number; cost: number; failures: number; tokens: number }>();

@@ -13,10 +13,11 @@ import { ScoreBadge } from "@/components/app/score-badge";
 import { fmtCompact, fmtDate, fmtDateTime, fmtDuration, fmtInt, fmtPct, fmtScore } from "@/lib/format";
 import { resolveAlertAction } from "./actions";
 import Link from "next/link";
+import { daysAgoDate } from "@/lib/dates";
 
 const BrandDashboard: ModuleScreen = async ({ brandId }) => {
   const admin = createAdminClient();
-  const since = new Date(Date.now() - 28 * 86_400_000).toISOString().slice(0, 10);
+  const since = daysAgoDate(28);
   const [{ data: accounts }, { data: daily }, videos, alerts] = await Promise.all([
     admin.from("platform_accounts").select("id, platform, handle, display_name, status, last_synced_at, source_channels(follower_count)").eq("brand_id", brandId),
     admin.from("account_daily_metrics").select("platform_account_id, day, views, engaged_views, subscribers_gained, subscribers_lost, followers").eq("brand_id", brandId).gte("day", since).order("day"),
