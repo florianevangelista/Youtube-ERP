@@ -1,6 +1,5 @@
 import { PageHeader } from "@/components/app/page-header";
-import { ActionForm } from "@/components/app/action-form";
-import { Button } from "@/components/ui/button";
+import { ActionForm, SubmitButton } from "@/components/app/action-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,8 +13,6 @@ export default function NewBrandPage() {
       <Card>
         <CardContent className="pt-6">
           <ActionForm action={createBrandAction} className="space-y-4">
-            {(pending) => (
-              <>
                 <div className="space-y-1">
                   <Label htmlFor="name">Nom</Label>
                   <Input id="name" name="name" required maxLength={80} />
@@ -29,9 +26,7 @@ export default function NewBrandPage() {
                   <Label htmlFor="language">Langue</Label>
                   <Input id="language" name="language" defaultValue="fr" maxLength={5} className="w-24" />
                 </div>
-                <Button type="submit" disabled={pending}>{pending ? "Création…" : "Créer la marque"}</Button>
-              </>
-            )}
+                <SubmitButton pendingLabel="Création…">Créer la marque</SubmitButton>
           </ActionForm>
         </CardContent>
       </Card>

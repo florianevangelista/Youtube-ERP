@@ -1,7 +1,6 @@
 import { PLATFORM_LABELS, type Platform } from "@/core/platforms/types";
 import type { ContentItem } from "@/core/contents/service";
-import { ActionForm } from "@/components/app/action-form";
-import { Button } from "@/components/ui/button";
+import { ActionForm, SubmitButton } from "@/components/app/action-form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,8 +17,6 @@ export function BriefForm({ content, save }: { content: ContentItem; save: (fd: 
   );
   return (
     <ActionForm action={save} className="grid gap-4 md:grid-cols-2">
-      {(pending) => (
-        <>
           <div className="space-y-1 md:col-span-2">
             <Label htmlFor="workingTitle">Titre de travail</Label>
             <Input id="workingTitle" name="workingTitle" defaultValue={content.working_title} required />
@@ -53,10 +50,8 @@ export function BriefForm({ content, save }: { content: ContentItem; save: (fd: 
             <div className="text-xs text-muted-foreground md:col-span-2">Preuves de l&apos;opportunité : {b.opportunityEvidence.join(" · ")}</div>
           )}
           <div className="md:col-span-2">
-            <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : "Enregistrer le brief"}</Button>
+            <SubmitButton pendingLabel="Enregistrement…">Enregistrer le brief</SubmitButton>
           </div>
-        </>
-      )}
     </ActionForm>
   );
 }

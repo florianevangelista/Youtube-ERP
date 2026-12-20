@@ -7,7 +7,7 @@ import { LIBRARY_TYPE_LABELS, listLibraryItems, type LibraryType } from "@/core/
 import type { Stylometrics } from "@/core/analytics/stylometrics";
 import type { VisualProfile, WritingProfile } from "@/prompts/schemas";
 import { ActionButton } from "@/components/app/action-button";
-import { ActionForm } from "@/components/app/action-form";
+import { ActionForm, SubmitButton } from "@/components/app/action-form";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -116,8 +116,6 @@ function ItemPicker({ items, action, label, disabled, empty }: { items: Awaited<
   if (items.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
   return (
     <ActionForm action={action} className="space-y-2">
-      {(pending) => (
-        <>
           <div className="grid max-h-56 gap-1 overflow-y-auto rounded-md border p-2 text-sm md:grid-cols-2">
             {items.map((it) => (
               <label key={it.id} className="flex items-center gap-2">
@@ -128,9 +126,7 @@ function ItemPicker({ items, action, label, disabled, empty }: { items: Awaited<
               </label>
             ))}
           </div>
-          <Button type="submit" disabled={disabled || pending}>{pending ? "Analyse… (1 à 2 min)" : label}</Button>
-        </>
-      )}
+          <SubmitButton disabled={disabled} pendingLabel="Analyse… (1 à 2 min)">{label}</SubmitButton>
     </ActionForm>
   );
 }

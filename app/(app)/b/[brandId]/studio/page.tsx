@@ -2,10 +2,9 @@ import Link from "next/link";
 import { requireBrandAccess } from "@/core/auth/session";
 import { CONTENT_STATUSES, CONTENT_STATUS_LABELS, listContents } from "@/core/contents/service";
 import { PLATFORM_LABELS, type Platform } from "@/core/platforms/types";
-import { ActionForm } from "@/components/app/action-form";
+import { ActionForm, SubmitButton } from "@/components/app/action-form";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fmtDate } from "@/lib/format";
 import { createContentAction, moveContentAction } from "./actions";
@@ -20,9 +19,7 @@ export default async function StudioPage({ params }: { params: Promise<{ brandId
   return (
     <div className="space-y-6">
       <PageHeader title="Studio" description="Chaque contenu passe de l'idée à l'analyse. Ouvrez une carte pour le brief, le script, les titres, la miniature et les visuels." />
-      <ActionForm action={createContentAction.bind(null, brandId)} redirectTo={(id) => `/b/${brandId}/content/${id}`} className="flex flex-wrap items-end gap-2 rounded-md border p-3">
-        {(pending) => (
-          <>
+      <ActionForm action={createContentAction.bind(null, brandId)} redirectTo={`/b/${brandId}/content/{data}`} className="flex flex-wrap items-end gap-2 rounded-md border p-3">
             <div className="min-w-64 flex-1">
               <label className="text-xs text-muted-foreground" htmlFor="title">Nouveau contenu</label>
               <Input id="title" name="title" placeholder="Titre de travail" required />
@@ -39,9 +36,7 @@ export default async function StudioPage({ params }: { params: Promise<{ brandId
                 </label>
               ))}
             </div>
-            <Button type="submit" disabled={pending}>Créer</Button>
-          </>
-        )}
+            <SubmitButton pendingLabel="Création…">Créer</SubmitButton>
       </ActionForm>
       <div className="flex gap-3 overflow-x-auto pb-4">
         {CONTENT_STATUSES.map((status) => {
