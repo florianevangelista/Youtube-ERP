@@ -13,7 +13,7 @@ export function Markdown({ source, highlight = [] }: { source: string; highlight
   const mark = (s: string): React.ReactNode[] => {
     if (highlight.length === 0) return inline(s);
     const re = new RegExp(`(${highlight.map((h) => h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "g");
-    return s.split(re).flatMap((seg, i) =>
+    return s.split(re).flatMap<React.ReactNode>((seg, i) =>
       highlight.includes(seg) ? [<mark key={`m${i}`} className="bg-red-200" title="Nombre non vérifié dans les données">{seg}</mark>] : inline(seg),
     );
   };

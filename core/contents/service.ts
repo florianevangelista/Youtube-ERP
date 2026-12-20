@@ -35,7 +35,7 @@ export type ContentBrief = {
   opportunityEvidence?: string[];
 };
 
-export type ContentItem = Tables<"content_items"> & { brief: ContentBrief };
+export type ContentItem = Omit<Tables<"content_items">, "brief"> & { brief: ContentBrief };
 
 export async function listContents(brandId: string): Promise<ContentItem[]> {
   const admin = createAdminClient();

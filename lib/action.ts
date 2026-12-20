@@ -1,5 +1,5 @@
 /** Result shape of server actions used by client forms. */
-export type ActionResult<T = undefined> = { ok: true; data?: T; message?: string } | { ok: false; error: string };
+export type ActionResult<T = unknown> = { ok: true; data?: T; message?: string } | { ok: false; error: string };
 
 export function errorMessage(e: unknown): string {
   if (e instanceof Error) {

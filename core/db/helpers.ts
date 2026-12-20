@@ -7,8 +7,8 @@ export type TablesUpdate<T extends keyof Database["public"]["Tables"]> = Databas
 export type { Json };
 
 /** Casts a typed value to the Json column type. */
-export function asJson<T>(value: T): Json {
-  return value as unknown as Json;
+export function asJson<T>(value: T): NonNullable<Json> {
+  return value as unknown as NonNullable<Json>;
 }
 
 /** Throws on a Supabase error and returns the data. */

@@ -46,7 +46,7 @@ const indexItem: JobHandler = async (payload, { admin }) => {
     const text = [item.title, item.content_text, description, item.notes].filter((s) => s && s.trim()).join("\n\n");
     const passages = chunkText(text, item.type as ChunkableType);
     const { data: oldChunks } = await admin.from("library_chunks").select("id").eq("library_item_id", itemId);
-    await deleteEmbeddings((oldChunks ?? []).map((c) => c.id));
+    await deleteEmbeddings("library_chunk", (oldChunks ?? []).map((c) => c.id));
     await admin.from("library_chunks").delete().eq("library_item_id", itemId);
     const { data: chunks, error } = await admin
       .from("library_chunks")

@@ -99,7 +99,8 @@ export async function deleteLibraryItem(brandId: string, itemId: string) {
   const { data: item } = await admin.from("library_items").select("file_path").eq("id", itemId).eq("brand_id", brandId).maybeSingle();
   if (!item) return;
   const { data: chunks } = await admin.from("library_chunks").select("id").eq("library_item_id", itemId);
-  await deleteEmbeddings([...(chunks ?? []).map((c) => c.id), itemId]);
+  await deleteEmbeddings("library_chunk", (chunks ?? []).map((c) => c.id));
+  await deleteEmbeddings("library_item", [itemId]);
   if (item.file_path) await admin.storage.from("library").remove([item.file_path]);
   await admin.from("library_items").delete().eq("id", itemId).eq("brand_id", brandId);
   invalidateBrandContext(brandId);
