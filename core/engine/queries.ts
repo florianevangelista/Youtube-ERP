@@ -164,3 +164,15 @@ export async function brandAlerts(brandId: string, limit = 20) {
     .limit(limit);
   return data ?? [];
 }
+
+/** Niche trait table of a scope (lift strong vs weak within channels), from the weekly computation. */
+export async function nicheTraitTable(brandId: string, scope: "title" | "thumbnail" | "hook" | "topic") {
+  const { data } = await createAdminClient()
+    .from("learned_rules")
+    .select("id, trait_key, statement, platform, format, niche_effect, niche_n, niche_channels, ci_low, ci_high, confidence, status, own_effect, own_n, blended_effect, updated_at")
+    .eq("brand_id", brandId)
+    .eq("scope", scope)
+    .not("niche_effect", "is", null)
+    .order("niche_effect", { ascending: false });
+  return data ?? [];
+}

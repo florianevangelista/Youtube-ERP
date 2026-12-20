@@ -25,6 +25,7 @@ export const CONTENT_STATUS_LABELS: Record<ContentStatus, string> = {
 export type ContentBrief = {
   topic?: string;
   angle?: string;
+  promise?: string;
   audience?: string;
   notes?: string;
   points?: string[];
@@ -167,4 +168,23 @@ export async function listPublications(brandId: string, contentId: string) {
     .eq("brand_id", brandId)
     .eq("content_item_id", contentId);
   return data ?? [];
+}
+
+/**
+ * Script material other tools may read (titles, thumbnails, visuals): the
+ * spoken text of the current version, its hook and its blocks.
+ */
+export async function scriptMaterial(brandId: string, contentId: string, maxChars = 6000) {
+  const script = await getCurrentScript(brandId, contentId);
+  const sections = (script?.sections ?? {}) as { blocks?: { id: string; name: string; spoken: string; visual: string; onScreen: string }[] };
+  const blocks = sections.blocks ?? [];
+  const text = script?.text ?? "";
+  return {
+    scriptId: script?.id ?? null,
+    hasScript: blocks.length > 0,
+    isFinal: script?.origin === "final",
+    summary: text.length > maxChars ? `${text.slice(0, maxChars)}…` : text,
+    hook: blocks.find((b) => b.id === "hook")?.spoken ?? blocks[0]?.spoken ?? null,
+    blocks,
+  };
 }
