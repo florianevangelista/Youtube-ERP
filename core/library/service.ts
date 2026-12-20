@@ -170,3 +170,19 @@ export async function signedFileUrl(path: string, expiresIn = 3600): Promise<str
   const { data } = await admin.storage.from("library").createSignedUrl(path, expiresIn);
   return data?.signedUrl ?? null;
 }
+
+/** Library items of a brand (for pickers: identity generation, references). */
+export async function listLibraryItems(brandId: string, opts: { types?: string[]; withFileOnly?: boolean; limit?: number } = {}) {
+  const admin = createAdminClient();
+  let q = admin
+    .from("library_items")
+    .select("id, type, title, platform, is_winner, file_path, created_at")
+    .eq("brand_id", brandId)
+    .order("is_winner", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(opts.limit ?? 200);
+  if (opts.types?.length) q = q.in("type", opts.types);
+  if (opts.withFileOnly) q = q.not("file_path", "is", null);
+  const { data } = await q;
+  return data ?? [];
+}
