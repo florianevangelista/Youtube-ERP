@@ -5,13 +5,40 @@ Application personnelle pour gérer plusieurs marques sur YouTube, Instagram et 
 - Cahier des charges : [`docs/cahier-des-charges.md`](docs/cahier-des-charges.md)
 - Instructions pour Claude Code : [`CLAUDE.md`](CLAUDE.md)
 
-## Prérequis
+## Démarrage en un double-clic
+
+1. Installer une seule fois :
+   - [Node.js](https://nodejs.org/fr/download) (version LTS) ;
+   - [Docker Desktop](https://www.docker.com/products/docker-desktop/), à lancer une première fois après l'installation.
+2. Télécharger le projet : bouton **Code › Download ZIP** sur GitHub, puis décompresser. Tu peux aussi utiliser `git clone`.
+3. Double-cliquer sur le lanceur de ton système :
+   - Windows : `Demarrer-le-studio.bat` ;
+   - macOS : `Demarrer-le-studio.command`. Si macOS bloque le fichier, fais un clic droit › Ouvrir ;
+   - Linux : `demarrer-le-studio.sh`.
+
+Le lanceur s'occupe de tout, et chaque relance reprend là où il en était :
+- installation des dépendances ;
+- démarrage de Docker et de la base de données locale, puis migrations ;
+- création de `.env.local` avec des secrets générés ;
+- création du compte local `moi@studio.local` ;
+- compilation de l'application, puis démarrage de l'application et du worker ;
+- ouverture de http://localhost:3000 dans le navigateur.
+
+Sur la page de connexion, l'identifiant et le mot de passe sont déjà remplis : il suffit de cliquer sur « Se connecter ».
+
+Le premier démarrage prend 5 à 15 minutes, le temps que Docker télécharge environ 2 Go. Les suivants prennent quelques secondes.
+
+Laisse la fenêtre du lanceur ouverte pendant que tu utilises le studio ; la fermer arrête l'application. Pour ajouter tes clés d'API, ouvre `.env.local` avec un éditeur de texte, remplis les valeurs, puis relance le lanceur.
+
+## Installation manuelle
+
+### Prérequis
 
 - Node.js 20 ou plus récent
 - Docker (pour Supabase en local)
 - La CLI Supabase est fournie par `npx supabase` (dépendance de développement)
 
-## Installation locale
+### Étapes
 
 1. Installer les dépendances :
 
@@ -120,6 +147,7 @@ Les modèles Claude se règlent dans `.env.local` (`CLAUDE_MODEL_OPUS`, `CLAUDE_
 
 | Commande | Rôle |
 | --- | --- |
+| `npm run launch` | Lanceur complet (ce que font les fichiers Demarrer-le-studio) |
 | `npm run dev` | Serveur de développement |
 | `npm run build` / `npm start` | Build et serveur de production |
 | `npm run worker` | Appelle `/api/worker` chaque minute (remplace pg_cron en local) |

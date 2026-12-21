@@ -17,7 +17,8 @@
     "db:push": "supabase db push",
     "db:types": "supabase gen types typescript --local > core/db/types.ts",
     "worker": "node scripts/worker-loop.mjs",
-    "user:create": "node scripts/create-user.mjs"
+    "user:create": "node scripts/create-user.mjs",
+    "launch": "node scripts/launch.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
