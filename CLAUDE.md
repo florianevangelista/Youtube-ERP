@@ -50,4 +50,10 @@ Next.js (App Router, TypeScript strict), Tailwind CSS + shadcn/ui, Supabase (Pos
 
 ## Commandes
 
-À compléter dès que le projet est initialisé (dev, build, tests, migrations, génération des types Supabase).
+- `npm run launch` (ou `Demarrer-le-studio.*`) : lanceur local en un clic (`scripts/launch.mjs`) : base, `.env.local`, compte local, build, app + worker.
+- `npm run dev` : serveur de développement ; `npm run worker` : boucle locale qui appelle `/api/worker` (remplace pg_cron).
+- `npm run build` : build de production (rediriger la sortie vers un fichier, ne pas la couper avec `head`).
+- `npm run typecheck`, `npm run lint`, `npm test` (Vitest) : à lancer avant chaque commit.
+- `npm run db:start`, `npm run db:reset` (applique toutes les migrations), `npm run db:test` (tests pgTAP dans `supabase/tests/`).
+- `npm run db:types` : régénère `core/db/types.ts` après une migration.
+- `npm run user:create -- <email> <mot de passe>` : crée un utilisateur (pas d'inscription publique).
