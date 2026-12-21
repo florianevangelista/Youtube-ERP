@@ -1,17 +1,23 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { localLoginDefaults } from "@/core/auth/local-login";
 import { LoginForm } from "./login-form";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
+  const local = await localLoginDefaults();
   return (
     <main className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>Studio multi-marques</CardTitle>
-          <CardDescription>Connectez-vous avec le compte créé par « npm run user:create ».</CardDescription>
+          <CardDescription>
+            {local
+              ? "Compte local prérempli : cliquez sur « Se connecter »."
+              : "Connectez-vous avec le compte créé par « npm run user:create »."}
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <LoginForm next={next ?? "/"} />
+          <LoginForm next={next ?? "/"} defaults={local} />
         </CardContent>
       </Card>
     </main>
