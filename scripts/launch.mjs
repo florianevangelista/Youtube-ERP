@@ -144,19 +144,38 @@ async function supabaseStatus() {
   return vars.API_URL && vars.ANON_KEY && vars.SERVICE_ROLE_KEY ? vars : null;
 }
 
+/** Polls `supabase status` until the containers answer (they may still be booting after Docker restarted). */
+async function waitForSupabase(seconds) {
+  for (let waited = 0; waited < seconds; waited += 5) {
+    const status = await supabaseStatus();
+    if (status) return status;
+    await sleep(5000);
+  }
+  return null;
+}
+
+async function supabaseContainersExist() {
+  const { code, out } = await run("docker", ["ps", "-a", "--filter", "name=supabase_db_", "--format", "{{.Names}} {{.Status}}"], { quiet: true });
+  return code === 0 && /supabase_db_studio-multi-marques Up/.test(out);
+}
+
 async function startSupabase() {
   let status = await supabaseStatus();
+  if (!status && (await supabaseContainersExist())) {
+    info("La base de données est en train de démarrer, attente…");
+    status = await waitForSupabase(180);
+  }
   if (!status) {
     info("Démarrage de la base de données (la première fois, Docker télécharge environ 2 Go)…");
     const { code } = await run("npx", ["supabase", "start", "-x", SUPABASE_EXCLUDE]);
-    if (code !== 0) {
+    // A failed start can still leave containers booting: give them time before giving up.
+    status = await waitForSupabase(code === 0 ? 30 : 120);
+    if (!status) {
       throw new LaunchError(
         "La base de données locale n'a pas pu démarrer.",
         "Vérifie que Docker Desktop est lancé et qu'aucun autre projet Supabase n'occupe les ports 54321-54324, puis relance.",
       );
     }
-    status = await supabaseStatus();
-    if (!status) throw new LaunchError("La base de données ne répond pas après son démarrage.", "Relance ce fichier.");
   } else {
     info(c.dim("Base de données déjà démarrée."));
   }
