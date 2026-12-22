@@ -6,6 +6,7 @@ import { embedQuery } from "@/core/embeddings/voyage";
 import { deleteEmbeddings } from "@/core/embeddings/store";
 import { enqueueJob } from "@/core/jobs/queue";
 import { invalidateBrandContext } from "@/core/brand-context";
+import type { UploadedFile } from "@/core/storage/uploads";
 
 export const LIBRARY_TYPES = ["script", "hook", "title", "thumbnail", "visual", "topic", "format", "other"] as const;
 export type LibraryType = (typeof LIBRARY_TYPES)[number];
@@ -32,22 +33,19 @@ export type NewLibraryItem = {
   isWinner?: boolean;
   linkedVideoId?: string | null;
   metadata?: Record<string, unknown>;
-  file?: { name: string; type: string; bytes: ArrayBuffer } | null;
+  /** A file already uploaded to Storage under the brand's folder (see core/storage/uploads). */
+  file?: UploadedFile | null;
 };
 
 /**
  * Library service of the core. Callers must have checked editor access to
- * the brand. Files go to Storage under <brand_id>/..., indexing runs as a job.
+ * the brand. Files are uploaded by the browser straight to Storage under
+ * <brand_id>/... beforehand; indexing runs as a job.
  */
 export async function createLibraryItem(brandId: string, input: NewLibraryItem): Promise<string> {
   const admin = createAdminClient();
-  let filePath: string | null = null;
-  if (input.file && input.file.bytes.byteLength > 0) {
-    const safe = input.file.name.replace(/[^\w.-]+/g, "_").slice(-80);
-    filePath = `${brandId}/${crypto.randomUUID()}-${safe}`;
-    const { error } = await admin.storage.from("library").upload(filePath, input.file.bytes, { contentType: input.file.type || "application/octet-stream" });
-    if (error) throw new Error(`Envoi du fichier : ${error.message}`);
-  }
+  const filePath = input.file?.path ?? null;
+  if (filePath && !filePath.startsWith(`${brandId}/`)) throw new Error("Chemin de fichier invalide.");
   const { data, error } = await admin
     .from("library_items")
     .insert({

@@ -9,11 +9,6 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/**": ["./prompts/**/*.md"],
   },
-  experimental: {
-    serverActions: {
-      bodySizeLimit: "25mb",
-    },
-  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "i.ytimg.com" },

@@ -52,7 +52,7 @@ const LibraryHome: ModuleScreen = async ({ brandId, searchParams }) => {
     <div>
       <PageHeader title="Bibliothèque" description="Vos références. La recherche combine le sens (embeddings) et les mots (plein texte français)." />
       <div className="mb-4">
-        <AddItemForm action={addLibraryItemAction.bind(null, brandId)} types={LIBRARY_TYPES.map((t) => [t, LIBRARY_TYPE_LABELS[t]])} />
+        <AddItemForm brandId={brandId} action={addLibraryItemAction.bind(null, brandId)} types={LIBRARY_TYPES.map((t) => [t, LIBRARY_TYPE_LABELS[t]])} />
       </div>
       <form className="mb-4 flex flex-wrap gap-2" method="get">
         <Input name="q" defaultValue={q} placeholder="Rechercher (ex. accroche sur la peur de rater)" className="max-w-md" />
