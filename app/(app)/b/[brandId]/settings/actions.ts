@@ -86,10 +86,14 @@ export async function deleteBrandAction(brandId: string, formData: FormData): Pr
     const { brand } = await requireBrandAccess(brandId, "owner");
     if (String(formData.get("confirm") ?? "").trim() !== brand.name) throw new Error("Saisissez exactement le nom de la marque pour confirmer.");
     const admin = createAdminClient();
-    for (const folder of [brandId, `${brandId}/thumbnails`]) {
-      const { data: files } = await admin.storage.from("library").list(folder, { limit: 1000 });
-      const paths = (files ?? []).filter((f) => f.id).map((f) => `${folder}/${f.name}`);
-      if (paths.length) await admin.storage.from("library").remove(paths);
+    for (const folder of [brandId, `${brandId}/files`, `${brandId}/thumbnails`]) {
+      // remove() empties the listing, so keep listing the first page until it is empty.
+      for (let guard = 0; guard < 100; guard++) {
+        const { data: files } = await admin.storage.from("library").list(folder, { limit: 1000 });
+        const paths = (files ?? []).filter((f) => f.id).map((f) => `${folder}/${f.name}`);
+        if (!paths.length) break;
+        await admin.storage.from("library").remove(paths);
+      }
     }
     const { error } = await admin.from("brands").delete().eq("id", brandId);
     if (error) throw new Error(error.message);

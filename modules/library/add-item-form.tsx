@@ -2,13 +2,22 @@
 
 import { useState } from "react";
 import { ActionForm } from "@/components/app/action-form";
+import { FileUploadInput } from "@/components/app/file-upload-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/action";
 
-export function AddItemForm({ action, types }: { action: (fd: FormData) => Promise<ActionResult<unknown>>; types: [string, string][] }) {
+export function AddItemForm({
+  brandId,
+  action,
+  types,
+}: {
+  brandId: string;
+  action: (fd: FormData) => Promise<ActionResult<unknown>>;
+  types: [string, string][];
+}) {
   const [open, setOpen] = useState(false);
   if (!open) return <Button onClick={() => setOpen(true)}>Ajouter une référence</Button>;
   return (
@@ -56,8 +65,8 @@ export function AddItemForm({ action, types }: { action: (fd: FormData) => Promi
           </div>
           <div className="grid gap-3 md:grid-cols-3">
             <div className="space-y-1">
-              <Label>Fichier (image, PDF…)</Label>
-              <Input name="file" type="file" />
+              <Label>Fichier (image, PDF… 50 Mo max.)</Label>
+              <FileUploadInput brandId={brandId} kind="library" />
             </div>
             <div className="space-y-1">
               <Label>Lien source</Label>

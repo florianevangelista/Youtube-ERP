@@ -9,6 +9,7 @@ import { asJson } from "@/core/db/helpers";
 import { getContent, getSelectedTitle, scriptMaterial } from "@/core/contents/service";
 import { nicheVideos, ownVideos } from "@/core/engine/queries";
 import { libraryExamples } from "@/core/library/service";
+import { uploadedFileFromForm } from "@/core/storage/uploads";
 import { runPrompt } from "@/core/llm/run-prompt";
 import { checkThumbnailConcept } from "@/core/analytics/thumbnail-checks";
 import { traitLabel } from "@/core/analytics/traits";
@@ -100,13 +101,19 @@ export async function selectConceptAction(brandId: string, contentId: string, co
 export async function uploadThumbnailAction(brandId: string, conceptId: string, formData: FormData): Promise<ActionResult> {
   return safeAction(async () => {
     await requireBrandAccess(brandId, "editor");
-    const file = formData.get("file");
-    if (!(file instanceof File) || file.size === 0) throw new Error("Choisissez une image.");
-    if (!file.type.startsWith("image/")) throw new Error("Le fichier doit être une image.");
+    const file = await uploadedFileFromForm(brandId, "thumbnail", formData);
+    if (!file) throw new Error("Choisissez une image et attendez la fin de l'envoi.");
     const admin = createAdminClient();
-    const path = `${brandId}/thumbnails/${conceptId}-${Date.now()}.${file.name.split(".").pop() ?? "png"}`;
-    const { error } = await admin.storage.from("library").upload(path, file, { contentType: file.type, upsert: true });
+    const { data: concept } = await admin
+      .from("thumbnail_concepts")
+      .select("image_path")
+      .eq("id", conceptId)
+      .eq("brand_id", brandId)
+      .maybeSingle();
+    if (!concept) throw new Error("Concept introuvable.");
+    const { error } = await admin.from("thumbnail_concepts").update({ image_path: file.path }).eq("id", conceptId).eq("brand_id", brandId);
     if (error) throw new Error(error.message);
-    await admin.from("thumbnail_concepts").update({ image_path: path }).eq("id", conceptId).eq("brand_id", brandId);
+    // Replace the previous image rather than keeping orphans in Storage.
+    if (concept.image_path && concept.image_path !== file.path) await admin.storage.from("library").remove([concept.image_path]);
   }, "Image enregistrée.");
 }

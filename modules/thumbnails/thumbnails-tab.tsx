@@ -7,6 +7,7 @@ import type { ThumbnailCheck } from "@/core/analytics/thumbnail-checks";
 import type { ThumbnailConcept } from "@/prompts/schemas";
 import { ActionButton } from "@/components/app/action-button";
 import { ActionForm } from "@/components/app/action-form";
+import { FileUploadInput } from "@/components/app/file-upload-input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -96,8 +97,8 @@ export default async function ThumbnailsTab({ brandId, contentId }: ContentTabPr
                     <li key={ch.code} className={ch.ok ? "text-emerald-700" : "text-amber-700"}>{ch.ok ? "✓" : "⚠"} {ch.message}</li>
                   ))}
                 </ul>
-                <ActionForm action={uploadThumbnailAction.bind(null, brandId, row.id)} className="flex gap-2">
-                  <Input type="file" name="file" accept="image/*" className="text-xs" />
+                <ActionForm action={uploadThumbnailAction.bind(null, brandId, row.id)} className="flex items-start gap-2">
+                  <FileUploadInput brandId={brandId} kind="thumbnail" accept="image/*" className="text-xs" />
                   <Button type="submit" size="sm" variant="outline">Joindre</Button>
                 </ActionForm>
               </CardContent>
