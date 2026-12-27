@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { fmtDate } from "@/lib/format";
+import { VideoImports, VideoSheet } from "./video-imports";
 import { AddItemForm } from "./add-item-form";
 import { addLibraryItemAction, deleteLibraryItemAction, toggleWinnerAction } from "./actions";
 
@@ -23,14 +24,14 @@ const LibraryHome: ModuleScreen = async ({ brandId, searchParams }) => {
   const winners = param(searchParams, "winners") === "1";
   const admin = createAdminClient();
 
-  let items: { id: string; type: string; platform: string | null; title: string; content_text: string; is_winner: boolean; tags: string[]; index_status: string; index_error: string | null; file_path: string | null; created_at: string; metadata: unknown }[] = [];
+  let items: { id: string; type: string; platform: string | null; title: string; content_text: string; is_winner: boolean; tags: string[]; index_status: string; index_error: string | null; file_path: string | null; import_id: string | null; created_at: string; metadata: unknown }[] = [];
   let hits: Awaited<ReturnType<typeof searchLibrary>> = [];
   if (q) {
     hits = await searchLibrary(brandId, q, { types: type ? [type] : undefined, platform: platform || null, winnersOnly: winners, limit: 30 });
   } else {
     let query = admin
       .from("library_items")
-      .select("id, type, platform, title, content_text, is_winner, tags, index_status, index_error, file_path, created_at, metadata")
+      .select("id, type, platform, title, content_text, is_winner, tags, index_status, index_error, file_path, import_id, created_at, metadata")
       .eq("brand_id", brandId)
       .order("created_at", { ascending: false })
       .limit(100);
@@ -51,6 +52,7 @@ const LibraryHome: ModuleScreen = async ({ brandId, searchParams }) => {
   return (
     <div>
       <PageHeader title="Bibliothèque" description="Vos références. La recherche combine le sens (embeddings) et les mots (plein texte français)." />
+      <VideoImports brandId={brandId} />
       <div className="mb-4">
         <AddItemForm brandId={brandId} action={addLibraryItemAction.bind(null, brandId)} types={LIBRARY_TYPES.map((t) => [t, LIBRARY_TYPE_LABELS[t]])} />
       </div>
@@ -93,7 +95,7 @@ const LibraryHome: ModuleScreen = async ({ brandId, searchParams }) => {
           </div>
         )
       ) : items.length === 0 ? (
-        <EmptyState title="Bibliothèque vide">Ajoutez vos scripts, accroches et miniatures de référence : ils nourrissent les identités et les générations.</EmptyState>
+        <EmptyState title="Bibliothèque vide">Collez un lien YouTube ci-dessus, ou ajoutez vos scripts, accroches et miniatures : ils nourrissent les identités et les générations.</EmptyState>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {items.map((it) => (
@@ -117,6 +119,7 @@ const LibraryHome: ModuleScreen = async ({ brandId, searchParams }) => {
                 <p className="line-clamp-2 text-muted-foreground">{it.content_text}</p>
                 <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
                   <span>{fmtDate(it.created_at)}</span>
+                  {it.import_id && <Link className="underline" href={`/b/${brandId}/m/library/video/${it.import_id}`}>Fiche vidéo</Link>}
                   {it.tags.map((t) => (
                     <span key={t}>#{t}</span>
                   ))}
@@ -142,5 +145,5 @@ const LibraryHome: ModuleScreen = async ({ brandId, searchParams }) => {
   );
 };
 
-const screens: Record<string, ModuleScreen> = { "": LibraryHome };
+const screens: Record<string, ModuleScreen> = { "": LibraryHome, video: VideoSheet };
 export default screens;

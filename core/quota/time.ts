@@ -1,4 +1,4 @@
-export type QuotaKey = "youtube" | "youtube_search" | "youtube_analytics" | "instagram" | "tiktok";
+export type QuotaKey = "youtube" | "youtube_search" | "youtube_analytics" | "instagram" | "tiktok" | "gemini_video";
 
 /** YouTube quotas reset at midnight Pacific time; others are counted per UTC day. */
 export const QUOTA_TIMEZONES: Record<QuotaKey, string> = {
@@ -7,6 +7,7 @@ export const QUOTA_TIMEZONES: Record<QuotaKey, string> = {
   youtube_analytics: "America/Los_Angeles",
   instagram: "UTC",
   tiktok: "UTC",
+  gemini_video: "America/Los_Angeles",
 };
 
 export const QUOTA_LABELS: Record<QuotaKey, string> = {
@@ -15,6 +16,7 @@ export const QUOTA_LABELS: Record<QuotaKey, string> = {
   youtube_analytics: "YouTube Analytics (appels)",
   instagram: "Instagram Graph API (appels)",
   tiktok: "TikTok API (appels)",
+  gemini_video: "Gemini (minutes de vidéo analysées)",
 };
 
 /** Calendar date (YYYY-MM-DD) of "today" in the quota's time zone. */

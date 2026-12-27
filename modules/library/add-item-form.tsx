@@ -19,7 +19,7 @@ export function AddItemForm({
   types: [string, string][];
 }) {
   const [open, setOpen] = useState(false);
-  if (!open) return <Button onClick={() => setOpen(true)}>Ajouter une référence</Button>;
+  if (!open) return <Button onClick={() => setOpen(true)} variant="outline">Ajouter une référence à la main</Button>;
   return (
     <ActionForm action={action} resetOnSuccess className="w-full space-y-3 rounded-lg border p-4" onDone={() => setOpen(false)}>
       {(pending) => (

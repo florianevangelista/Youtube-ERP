@@ -6,7 +6,7 @@ const manifest: ModuleManifest = {
   description: "Références de la marque : scripts, accroches, titres, miniatures, visuels, avec recherche hybride.",
   menu: { label: "Bibliothèque", icon: "Library", order: 70 },
   contextNeeds: ["brand"],
-  prompts: ["library.describe"],
+  prompts: ["library.describe", "library.breakdown"],
   enabled: true,
   screens: () => import("./screens"),
 };

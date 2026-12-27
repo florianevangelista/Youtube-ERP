@@ -100,6 +100,7 @@ Toutes vont dans `.env.local` (jamais commité). Redémarrer `npm run dev` aprè
 | Service | Variables | Ce que ça débloque |
 | --- | --- | --- |
 | Anthropic | `ANTHROPIC_API_KEY` | Scripts, titres, miniatures, plans visuels, identités, sujets, bilans rédigés |
+| Gemini | `GEMINI_API_KEY` | Import d'une vidéo YouTube par lien dans la bibliothèque : script, accroche, structure, style visuel |
 | Voyage AI | `VOYAGE_API_KEY` | Embeddings : recherche dans la bibliothèque, quasi-doublons de titres, proximité de niche |
 | Google Cloud | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_API_KEY` | Connexion des chaînes YouTube (Data API v3 + Analytics API) et chaînes suivies |
 | Meta for Developers | `META_APP_ID`, `META_APP_SECRET` | Comptes Instagram professionnels et Business Discovery |

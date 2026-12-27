@@ -71,7 +71,7 @@ export function videoToItem(v: YtVideo): OwnContentItem {
     permalink: format === "short" ? `https://www.youtube.com/shorts/${v.id}` : `https://www.youtube.com/watch?v=${v.id}`,
     width,
     height,
-    raw: { durationIso: v.contentDetails?.duration ?? null, live: isLive },
+    raw: { durationIso: v.contentDetails?.duration ?? null, live: isLive, tags: v.snippet?.tags ?? [] },
     stats: {
       views: num(v.statistics?.viewCount) ?? 0,
       likes: num(v.statistics?.likeCount),

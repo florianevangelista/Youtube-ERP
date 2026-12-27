@@ -3,9 +3,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { ZodType } from "zod";
 import { requireEnv } from "@/core/config/env";
-import { estimateCost, resolveModel } from "@/core/config/models";
+import { estimateCost, resolveModel, resolveVideoModel } from "@/core/config/models";
 import { createAdminClient } from "@/core/db/admin";
+import { RetryLaterError } from "@/core/jobs/types";
 import { PROMPT_SCHEMAS, type PromptKey, type PromptOutput } from "@/prompts/schemas";
+import { callGemini, type VideoInput } from "./gemini";
 import { loadPrompt } from "./prompt-loader";
 import { renderTemplate } from "./template";
 
@@ -17,6 +19,8 @@ export type RunPromptOptions = {
   module: string;
   brandId?: string | null;
   images?: PromptImage[];
+  /** Video to watch: required by prompts of tier "video" (Gemini). */
+  video?: VideoInput;
   /** Pin a prompt version (defaults to the latest file). */
   version?: number;
   maxTokens?: number;
@@ -33,8 +37,9 @@ export class PromptFailedError extends Error {
   constructor(
     message: string,
     public readonly status: "invalid_output" | "refused" | "error",
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = "PromptFailedError";
   }
 }
@@ -122,7 +127,8 @@ function parseOutput<T>(schema: ZodType<T>, text: string): { ok: true; value: T 
 }
 
 /**
- * Single entry point for every Claude call: loads the versioned prompt file,
+ * Single entry point for every model call (Claude, or Gemini for prompts that
+ * watch a video): loads the versioned prompt file,
  * renders it, calls the configured model with a JSON schema, validates the
  * output with zod (one retry if invalid, then a visible error) and logs the
  * call in llm_calls.
@@ -134,7 +140,10 @@ export async function runPrompt<K extends PromptKey>(
 ): Promise<RunPromptResult<K>> {
   const prompt = await loadPrompt(key, options.version);
   const schema = PROMPT_SCHEMAS[key] as unknown as ZodType<PromptOutput<K>>;
-  const model = await resolveModel(prompt.tier);
+  const { tier } = prompt;
+  const model = tier === "video" ? resolveVideoModel() : await resolveModel(tier);
+  // Watching a video is long and metered: the calling job decides on retries.
+  const maxAttempts = tier === "video" ? 1 : 2;
   const system = `${renderTemplate(prompt.system, vars)}\n\n${SHARED_RULES}`;
   const user = renderTemplate(prompt.user, vars);
 
@@ -145,27 +154,26 @@ export async function runPrompt<K extends PromptKey>(
   let errorMessage: string | null = null;
   let output: PromptOutput<K> | null = null;
   let retryNote: string | undefined;
+  let cause: unknown;
 
   try {
-    while (attempts < 2 && output === null) {
+    while (attempts < maxAttempts && output === null) {
       attempts++;
-      const res = await callOnce({
-        model,
-        system,
-        user,
-        images: options.images ?? [],
-        schema,
-        effort: prompt.effort,
-        maxTokens: options.maxTokens ?? prompt.maxTokens,
-        retryNote,
-      });
+      const maxTokens = options.maxTokens ?? prompt.maxTokens;
+      let res: Awaited<ReturnType<typeof callOnce>>;
+      if (tier === "video") {
+        if (!options.video) throw new Error(`Le prompt ${key} a besoin d'une vidéo.`);
+        res = await callGemini({ model, system, user, video: options.video, schema, maxTokens });
+      } else {
+        res = await callOnce({ model, system, user, images: options.images ?? [], schema, effort: prompt.effort, maxTokens, retryNote });
+      }
       total.input += res.usage.input;
       total.output += res.usage.output;
       total.cacheRead += res.usage.cacheRead;
       total.cacheWrite += res.usage.cacheWrite;
       if (res.stopReason === "refusal") {
         status = "refused";
-        errorMessage = "Claude a refusé cette demande.";
+        errorMessage = tier === "video" ? "Gemini a refusé cette demande." : "Claude a refusé cette demande.";
         break;
       }
       const parsed = parseOutput(schema, res.text);
@@ -181,6 +189,7 @@ export async function runPrompt<K extends PromptKey>(
   } catch (error) {
     status = "error";
     errorMessage = error instanceof Error ? error.message : String(error);
+    cause = error;
   }
 
   let callId: string | null = null;
@@ -211,10 +220,13 @@ export async function runPrompt<K extends PromptKey>(
     // logging must never hide the actual result
   }
 
+  // Quota or provider overload: the job queue postpones instead of failing.
+  if (cause instanceof RetryLaterError) throw cause;
   if (output === null) {
     throw new PromptFailedError(
       `Échec du prompt ${key} : ${errorMessage ?? "erreur inconnue"}`,
       status === "ok" ? "error" : status,
+      { cause },
     );
   }
   return { output, model, promptVersion: prompt.version, callId };
