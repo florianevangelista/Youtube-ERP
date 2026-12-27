@@ -1,5 +1,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { localLoginDefaults } from "@/core/auth/local-login";
+import Link from "next/link";
 import { LoginForm } from "./login-form";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
@@ -18,6 +19,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </CardHeader>
         <CardContent>
           <LoginForm next={next ?? "/"} defaults={local} />
+          <Link href="/confidentialite" className="mt-4 block text-center text-xs text-muted-foreground underline">Politique de confidentialité</Link>
         </CardContent>
       </Card>
     </main>
