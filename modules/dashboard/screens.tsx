@@ -19,7 +19,7 @@ const BrandDashboard: ModuleScreen = async ({ brandId }) => {
   const admin = createAdminClient();
   const since = daysAgoDate(28);
   const [{ data: accounts }, { data: daily }, videos, alerts] = await Promise.all([
-    admin.from("platform_accounts").select("id, platform, handle, display_name, status, last_synced_at, source_channels(follower_count)").eq("brand_id", brandId),
+    admin.from("platform_accounts").select("id, platform, handle, display_name, status, last_synced_at, source_channels(follower_count)").eq("brand_id", brandId).neq("status", "disconnected"),
     admin.from("account_daily_metrics").select("platform_account_id, day, views, engaged_views, subscribers_gained, subscribers_lost, followers").eq("brand_id", brandId).gte("day", since).order("day"),
     ownVideos(brandId, { limit: 30 }),
     brandAlerts(brandId),

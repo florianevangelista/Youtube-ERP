@@ -42,11 +42,11 @@ export default async function BrandSettingsPage({ params, searchParams }: { para
     <div className="max-w-4xl space-y-6">
       <PageHeader title="Réglages de la marque" description={brand.name} />
       {sp.created && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-900">Marque créée. Connectez ses comptes, ajoutez des chaînes suivies dans Veille et des références dans Bibliothèque.</p>}
-      {sp.connected && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-900">{sp.connected} compte(s) connecté(s). La première synchronisation est en file d&apos;attente.</p>}
+      {sp.connected && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-900">Compte connecté. La première synchronisation est en file d&apos;attente.</p>}
       {sp.error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-900">{sp.error}</p>}
 
       <Card>
-        <CardHeader><CardTitle className="text-base">Comptes connectés</CardTitle><CardDescription>API officielles uniquement. Les jetons sont chiffrés en base et ne quittent jamais le serveur.</CardDescription></CardHeader>
+        <CardHeader><CardTitle className="text-base">Comptes connectés</CardTitle><CardDescription>API officielles uniquement. Un seul compte par plateforme : pour en changer, déconnectez d&apos;abord l&apos;actuel ; pour une autre chaîne, créez une autre marque. Les jetons sont chiffrés en base.</CardDescription></CardHeader>
         <CardContent className="space-y-4 text-sm">
           {(accounts ?? []).length === 0 && <p className="text-muted-foreground">Aucun compte connecté.</p>}
           {(accounts ?? []).map((a) => (
@@ -70,10 +70,12 @@ export default async function BrandSettingsPage({ params, searchParams }: { para
           ))}
           <div className="flex flex-wrap gap-2 border-t pt-3">
             {Object.entries(ADAPTERS).map(([id, adapter]) => {
+              const live = (accounts ?? []).find((a) => a.auth_method === adapter.authMethod && a.status !== "disconnected");
+              if (live?.status === "active") return null;
               const configured = adapter.isConfigured();
               return configured ? (
                 <Button key={id} asChild variant="outline" size="sm">
-                  <a href={`/api/oauth/${id}/start?brandId=${brandId}`}>Connecter {CONNECTOR_LABELS[id]}</a>
+                  <a href={`/api/oauth/${id}/start?brandId=${brandId}`}>{live ? "Reconnecter" : "Connecter"} {CONNECTOR_LABELS[id]}</a>
                 </Button>
               ) : (
                 <Button key={id} variant="outline" size="sm" disabled title="Variables d'environnement manquantes">

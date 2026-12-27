@@ -18,7 +18,7 @@ export async function brandOverview(brandId: string) {
   const admin = createAdminClient();
   const day = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString().slice(0, 10);
   const [{ data: accounts }, { data: daily }] = await Promise.all([
-    admin.from("platform_accounts").select("id, platform, status").eq("brand_id", brandId),
+    admin.from("platform_accounts").select("id, platform, status").eq("brand_id", brandId).neq("status", "disconnected"),
     admin
       .from("account_daily_metrics")
       .select("platform_account_id, day, views, engaged_views, watch_time_minutes, subscribers_gained, subscribers_lost")

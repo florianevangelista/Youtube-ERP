@@ -38,15 +38,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ conn
   try {
     const result = await adapter.connect(code, `${appUrl()}/api/oauth/${connector}/callback`);
     if (result.accounts.length === 0) return fail(state.brandId, "Aucun compte trouvé (Instagram : compte professionnel relié à une page Facebook requis).");
-    const { saved, refused } = await saveConnection(state.brandId, adapter, result);
+    const saved = await saveConnection(state.brandId, adapter, result);
     const syncType = SYNC[adapter.platform];
-    for (const acc of saved) {
-      if (syncType) await enqueueJob(syncType, { platformAccountId: acc.id }, { brandId: state.brandId, dedupeKey: `${syncType}:${acc.id}` });
-    }
-    const msg = refused.length ? `Comptes déjà reliés à une autre marque, ignorés : ${refused.join(", ")}` : null;
-    const res = NextResponse.redirect(
-      `${appUrl()}/b/${state.brandId}/settings?connected=${saved.length}${msg ? `&error=${encodeURIComponent(msg)}` : ""}`,
-    );
+    if (syncType) await enqueueJob(syncType, { platformAccountId: saved.id }, { brandId: state.brandId, dedupeKey: `${syncType}:${saved.id}` });
+    const res = NextResponse.redirect(`${appUrl()}/b/${state.brandId}/settings?connected=1`);
     res.cookies.delete({ name: "oauth_state", path: "/api/oauth" });
     return res;
   } catch (e) {

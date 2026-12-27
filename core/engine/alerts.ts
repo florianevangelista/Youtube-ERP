@@ -12,7 +12,7 @@ export async function checkAlerts(brandId: string) {
   const t = parseBrandSettings(brand?.settings).alerts;
   let created = 0;
 
-  const { data: accounts } = await admin.from("platform_accounts").select("id").eq("brand_id", brandId);
+  const { data: accounts } = await admin.from("platform_accounts").select("id").eq("brand_id", brandId).neq("status", "disconnected");
   const accountIds = (accounts ?? []).map((a) => a.id);
   const since30 = new Date(Date.now() - 30 * 86_400_000).toISOString();
   if (accountIds.length) {
