@@ -994,6 +994,9 @@ isOneToOne: false
               "score": number,"similarity": number,"video_id": string
             }[]
                            },
+"move_disconnected_account":
+{ Args: { "p_account_id": string,"p_brand_id": string }; Returns: boolean
+                           },
 "search_library":
 { Args: { "p_brand_id": string,"p_embedding"?: string,"p_limit"?: number,"p_platform"?: string,"p_query": string,"p_types"?: (string)[],"p_winners_only"?: boolean }; Returns: {
               "chunk_id": string,"chunk_text": string,"is_winner": boolean,"item_platform": string,"item_title": string,"item_type": string,"library_item_id": string,"score": number,"similarity": number,"text_rank": number

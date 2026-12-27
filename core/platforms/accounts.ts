@@ -4,6 +4,7 @@ import { asJson } from "@/core/db/helpers";
 import { decryptSecret, encryptSecret } from "@/core/crypto/tokens";
 import { PermanentJobError } from "@/core/jobs/types";
 import { sizeClass } from "@/core/analytics/outlier";
+import { chooseAccount } from "./connection";
 import { TokenInvalidError } from "./http";
 import { getAdapterByAuthMethod } from "@/platforms/registry";
 import type { AccountRef, ChannelInfo, ConnectResult, Platform, PlatformAdapter, TokenSet } from "./types";
@@ -54,57 +55,67 @@ async function storeTokens(platformAccountId: string, tokens: TokenSet) {
 }
 
 /**
- * Saves the accounts returned by an OAuth connection for a brand. An account
- * already connected to another brand is refused (brand isolation).
+ * Saves the account returned by an OAuth connection for a brand: one live
+ * account per brand and platform, never shared between two brands.
  */
-export async function saveConnection(brandId: string, adapter: PlatformAdapter, result: ConnectResult) {
+export async function saveConnection(brandId: string, adapter: PlatformAdapter, result: ConnectResult): Promise<{ id: string; handle: string | null }> {
   const admin = createAdminClient();
-  const saved: { id: string; handle: string | null }[] = [];
-  const refused: string[] = [];
-  for (const acc of result.accounts) {
-    const { data: existing } = await admin
-      .from("platform_accounts")
-      .select("id, brand_id")
-      .eq("platform", adapter.platform)
-      .eq("external_id", acc.externalId)
-      .eq("auth_method", adapter.authMethod)
-      .maybeSingle();
-    if (existing && existing.brand_id !== brandId) {
-      refused.push(acc.handle ?? acc.displayName ?? acc.externalId);
-      continue;
-    }
-    const channelId = await upsertSourceChannel(adapter.platform, acc.channel);
-    const { data, error } = await admin
-      .from("platform_accounts")
-      .upsert(
-        {
-          brand_id: brandId,
-          platform: adapter.platform,
-          external_id: acc.externalId,
-          channel_id: channelId,
-          handle: acc.handle,
-          display_name: acc.displayName,
-          account_type: acc.accountType,
-          auth_method: adapter.authMethod,
-          status: "active",
-          status_detail: null,
-          metadata: asJson(acc.metadata),
-        },
-        { onConflict: "platform,external_id,auth_method" },
-      )
-      .select("id")
-      .single();
-    if (error || !data) throw new Error(`Enregistrement du compte : ${error?.message}`);
-    await storeTokens(data.id, acc.tokenOverride ?? result.tokens);
-    // A brand's own channel is not a "tracked" competitor: drop such links.
-    await admin.from("tracked_sources").delete().eq("brand_id", brandId).eq("channel_id", channelId);
-    await admin
-      .from("alerts")
-      .update({ resolved_at: new Date().toISOString() })
-      .eq("dedupe_key", `token_expired:${data.id}`);
-    saved.push({ id: data.id, handle: acc.handle });
+  const columns = "id, brand_id, external_id, auth_method, status, handle, display_name";
+  const [ofBrand, ofCandidates] = await Promise.all([
+    admin.from("platform_accounts").select(columns).eq("platform", adapter.platform).eq("brand_id", brandId),
+    admin.from("platform_accounts").select(columns).eq("platform", adapter.platform).in("external_id", result.accounts.map((a) => a.externalId)),
+  ]);
+  const readError = ofBrand.error ?? ofCandidates.error;
+  if (readError) throw new Error(`Lecture des comptes : ${readError.message}`);
+  const rows = new Map([...(ofBrand.data ?? []), ...(ofCandidates.data ?? [])].map((r) => [r.id, r]));
+  const choice = chooseAccount({
+    brandId,
+    authMethod: adapter.authMethod,
+    candidates: result.accounts.map((a) => ({ externalId: a.externalId, handle: a.handle, name: a.displayName ?? a.handle ?? a.externalId })),
+    linked: [...rows.values()].map((r) => ({
+      id: r.id,
+      brandId: r.brand_id,
+      externalId: r.external_id,
+      authMethod: r.auth_method,
+      status: r.status,
+      handle: r.handle,
+      name: r.display_name ?? r.handle ?? r.external_id,
+    })),
+  });
+  if (!choice.ok) throw new Error(choice.error);
+  const acc = result.accounts.find((a) => a.externalId === choice.externalId)!;
+
+  if (choice.moveAccountId) {
+    const { data: moved, error } = await admin.rpc("move_disconnected_account", { p_account_id: choice.moveAccountId, p_brand_id: brandId });
+    if (error || !moved) throw new Error(`Transfert du compte : ${error?.message ?? "il est encore connecté à une autre marque."}`);
   }
-  return { saved, refused };
+  const channelId = await upsertSourceChannel(adapter.platform, acc.channel);
+  const { data, error } = await admin
+    .from("platform_accounts")
+    .upsert(
+      {
+        brand_id: brandId,
+        platform: adapter.platform,
+        external_id: acc.externalId,
+        channel_id: channelId,
+        handle: acc.handle,
+        display_name: acc.displayName,
+        account_type: acc.accountType,
+        auth_method: adapter.authMethod,
+        status: "active",
+        status_detail: null,
+        metadata: asJson(acc.metadata),
+      },
+      { onConflict: "platform,external_id,auth_method" },
+    )
+    .select("id")
+    .single();
+  if (error || !data) throw new Error(`Enregistrement du compte : ${error?.message}`);
+  await storeTokens(data.id, acc.tokenOverride ?? result.tokens);
+  // A brand's own channel is not a "tracked" competitor: drop such links.
+  await admin.from("tracked_sources").delete().eq("brand_id", brandId).eq("channel_id", channelId);
+  await admin.from("alerts").update({ resolved_at: new Date().toISOString() }).eq("dedupe_key", `token_expired:${data.id}`);
+  return { id: data.id, handle: acc.handle };
 }
 
 async function markAccount(platformAccountId: string, status: "expired" | "error" | "active", detail: string | null) {
@@ -113,8 +124,9 @@ async function markAccount(platformAccountId: string, status: "expired" | "error
     .from("platform_accounts")
     .update({ status, status_detail: detail })
     .eq("id", platformAccountId)
+    .neq("status", "disconnected") // disconnected while a job was running
     .select("brand_id, handle, platform")
-    .single();
+    .maybeSingle();
   if (status === "expired" && data) {
     await admin.from("alerts").upsert(
       {

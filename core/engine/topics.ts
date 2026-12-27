@@ -117,7 +117,7 @@ export async function refreshTopics(brandId: string) {
   }
 
   // Own content for adequacy and novelty
-  const { data: accounts } = await admin.from("platform_accounts").select("id").eq("brand_id", brandId);
+  const { data: accounts } = await admin.from("platform_accounts").select("id").eq("brand_id", brandId).neq("status", "disconnected");
   const accountIds = (accounts ?? []).map((a) => a.id);
   const { data: ownVideos } = accountIds.length
     ? await admin.from("videos").select("id, published_at").in("platform_account_id", accountIds).limit(2000)

@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(14);
+select plan(18);
 
 -- Two users, each owning one brand.
 insert into auth.users (id, email, aud, role) values
@@ -107,6 +107,31 @@ select is(
 select is(
   (select count(*)::int from public.videos), 3,
   'user B sees the shared and its own followed videos'
+);
+
+reset role;
+
+-- One live account per brand and platform.
+select throws_ok(
+  $$insert into public.platform_accounts (brand_id, platform, external_id, auth_method)
+    select v, 'youtube', 'UC_second_a', 'google_oauth' from ids where k = 'brand_a'$$,
+  '23505', null, 'a brand cannot have two connected YouTube channels'
+);
+select ok(
+  not public.move_disconnected_account('00000000-0000-0000-0000-00000000d001', (select v from ids where k = 'brand_b')),
+  'a connected account cannot move to another brand'
+);
+insert into public.account_daily_metrics (brand_id, platform_account_id, day, views)
+  select v, '00000000-0000-0000-0000-00000000d001', '2026-12-01', 5 from ids where k = 'brand_a';
+update public.platform_accounts set status = 'disconnected' where id = '00000000-0000-0000-0000-00000000d001';
+select ok(
+  public.move_disconnected_account('00000000-0000-0000-0000-00000000d001', (select v from ids where k = 'brand_b')),
+  'a disconnected account can move to another brand'
+);
+select is(
+  (select brand_id from public.account_daily_metrics where platform_account_id = '00000000-0000-0000-0000-00000000d001'),
+  (select v from ids where k = 'brand_b'),
+  'its private metrics follow it'
 );
 
 select * from finish();

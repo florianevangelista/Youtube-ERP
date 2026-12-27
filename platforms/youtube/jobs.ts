@@ -126,7 +126,7 @@ const syncAccount: JobHandler = async (payload, { admin }) => {
     const daily = await fetchDailyChannelMetrics(ref.accessToken, start);
     await saveDailyAccountMetrics(ref.brandId, platformAccountId, daily);
 
-    await admin.from("platform_accounts").update({ last_synced_at: new Date().toISOString(), status: "active", status_detail: null }).eq("id", platformAccountId);
+    await admin.from("platform_accounts").update({ last_synced_at: new Date().toISOString(), status: "active", status_detail: null }).eq("id", platformAccountId).neq("status", "disconnected");
     const { enqueueJob } = await import("@/core/jobs/queue");
     await enqueueJob("videos.enrich", {}, { dedupeKey: "videos.enrich" });
     await enqueueJob("scores.compute", { channelId: ref.channelId }, { dedupeKey: `scores.compute:${ref.channelId}` });

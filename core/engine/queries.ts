@@ -101,10 +101,10 @@ export async function nicheVideos(
   return hydrate(sorted, opts.withFeatures ?? false);
 }
 
-/** The brand's own videos (all connected accounts), newest first. */
+/** The brand's own videos (connected accounts only), newest first. */
 export async function ownVideos(brandId: string, opts: { platform?: string | null; limit?: number; sinceDays?: number } = {}): Promise<CatalogVideo[]> {
   const admin = createAdminClient();
-  const { data: accounts } = await admin.from("platform_accounts").select("id").eq("brand_id", brandId);
+  const { data: accounts } = await admin.from("platform_accounts").select("id").eq("brand_id", brandId).neq("status", "disconnected");
   const ids = (accounts ?? []).map((a) => a.id);
   if (ids.length === 0) return [];
   let q = admin.from("videos").select(SELECT).in("platform_account_id", ids).order("published_at", { ascending: false }).limit(opts.limit ?? 50);

@@ -47,7 +47,7 @@ async function load(brandId: string): Promise<BrandContext> {
       .eq("is_winner", true)
       .order("updated_at", { ascending: false })
       .limit(30),
-    admin.from("platform_accounts").select("id, platform, handle, display_name, status, channel_id").eq("brand_id", brandId),
+    admin.from("platform_accounts").select("id, platform, handle, display_name, status, channel_id").eq("brand_id", brandId).neq("status", "disconnected"),
   ]);
   if (brandRes.error || !brandRes.data) throw new Error(`Marque introuvable (${brandId})`);
   const b = brandRes.data;

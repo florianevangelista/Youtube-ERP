@@ -18,7 +18,7 @@ function round(n: number | null | undefined, d = 2): number | null {
 /** Facts of the period, computed by code. The AI may only cite these numbers. */
 export async function reportData(brandId: string, start: Date, end: Date) {
   const admin = createAdminClient();
-  const { data: accounts } = await admin.from("platform_accounts").select("id, platform, handle").eq("brand_id", brandId);
+  const { data: accounts } = await admin.from("platform_accounts").select("id, platform, handle").eq("brand_id", brandId).neq("status", "disconnected");
   const accountIds = (accounts ?? []).map((a) => a.id);
   const { data: published } = accountIds.length
     ? await admin

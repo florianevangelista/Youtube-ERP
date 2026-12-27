@@ -64,7 +64,7 @@ async function buildSample(videos: { id: string; channel_id: string; platform: s
 /** Own sample: the brand's own videos (YouTube: new view era only). */
 export async function ownSample(brandId: string): Promise<LiftSample[]> {
   const admin = createAdminClient();
-  const { data: accounts } = await admin.from("platform_accounts").select("id").eq("brand_id", brandId);
+  const { data: accounts } = await admin.from("platform_accounts").select("id").eq("brand_id", brandId).neq("status", "disconnected");
   const ids = (accounts ?? []).map((a) => a.id);
   if (ids.length === 0) return [];
   const { data } = await admin
