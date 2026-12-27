@@ -6,7 +6,8 @@ import { getCurrentUser, isAppAdmin } from "@/core/auth/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+// Jobs are claimed for 50 s; one long job (video analysis) may run past that.
+export const maxDuration = 300;
 
 function bearerOk(req: NextRequest): boolean {
   const secret = serverEnv().CRON_SECRET;

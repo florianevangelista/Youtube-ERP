@@ -1,9 +1,46 @@
 "use server";
 
+import { after } from "next/server";
 import { requireBrandAccess } from "@/core/auth/session";
 import { createLibraryItem, deleteLibraryItem, updateLibraryItem, LIBRARY_TYPES, type LibraryType } from "@/core/library/service";
+import { deleteVideoImport, retryVideoImport, startVideoImport } from "@/core/library/import";
+import { runWorker } from "@/core/jobs/queue";
 import { uploadedFileFromForm } from "@/core/storage/uploads";
 import { safeAction, type ActionResult } from "@/lib/action";
+
+/** Starts queued work right after the response instead of at the next cron tick. */
+function workSoon() {
+  after(async () => {
+    await runWorker(30_000);
+  });
+}
+
+export async function importVideoAction(brandId: string, formData: FormData): Promise<ActionResult<string>> {
+  let message = "Vidéo trouvée : l'analyse démarre, comptez 1 à 5 minutes.";
+  const res = await safeAction(async () => {
+    await requireBrandAccess(brandId, "editor");
+    const { importId, existing } = await startVideoImport(brandId, String(formData.get("url") ?? ""));
+    if (existing) message = "Cette vidéo est déjà dans la bibliothèque.";
+    else workSoon();
+    return importId;
+  });
+  return res.ok ? { ...res, message } : res;
+}
+
+export async function retryVideoImportAction(brandId: string, importId: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    await requireBrandAccess(brandId, "editor");
+    await retryVideoImport(brandId, importId);
+    workSoon();
+  }, "Nouvelle analyse lancée.");
+}
+
+export async function deleteVideoImportAction(brandId: string, importId: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    await requireBrandAccess(brandId, "editor");
+    await deleteVideoImport(brandId, importId);
+  }, "Vidéo et références supprimées.");
+}
 
 export async function addLibraryItemAction(brandId: string, formData: FormData): Promise<ActionResult<string>> {
   return safeAction(async () => {

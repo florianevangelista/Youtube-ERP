@@ -6,6 +6,7 @@ import { hasEnv } from "@/core/config/env";
 import { chunkText, type ChunkableType } from "@/core/embeddings/chunk";
 import { deleteEmbeddings, upsertEmbeddings } from "@/core/embeddings/store";
 import { runPrompt } from "@/core/llm/run-prompt";
+import { IMPORT_JOB, importVideoJob } from "./import";
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"] as const;
 
@@ -75,5 +76,5 @@ const indexItem: JobHandler = async (payload, { admin }) => {
   }
 };
 
-const handlers: Record<string, JobHandler> = { "library.index_item": indexItem };
+const handlers: Record<string, JobHandler> = { "library.index_item": indexItem, [IMPORT_JOB]: importVideoJob };
 export default handlers;

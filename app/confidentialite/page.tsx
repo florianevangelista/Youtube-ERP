@@ -63,9 +63,10 @@ export default function PrivacyPage() {
             <strong>Anthropic (Claude)</strong> : analyse et rédaction. Reçoit les textes, images et statistiques utiles à la
             demande en cours, y compris des titres et statistiques de vos vidéos pour les bilans.
           </li>
+          <li><strong>Google (Gemini)</strong> : analyse des vidéos YouTube publiques importées par lien. Reçoit l&apos;adresse de la vidéo.</li>
           <li><strong>Voyage AI</strong> : comparaison de textes (titres, sujets, références).</li>
         </ul>
-        <p>Les jetons d&apos;accès à vos comptes ne sont jamais transmis à Anthropic ni à Voyage AI.</p>
+        <p>Les jetons d&apos;accès à vos comptes ne sont jamais transmis à Anthropic, à Gemini ni à Voyage AI.</p>
       </Section>
 
       <Section title="Services YouTube et Google">

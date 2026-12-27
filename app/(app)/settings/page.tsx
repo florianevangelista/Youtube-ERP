@@ -18,13 +18,14 @@ import { fmtDateTime, fmtEuro, fmtInt } from "@/lib/format";
 import { daysAgoIso } from "@/lib/dates";
 import { cancelJobAction, retryJobAction, runSchedulerAction, runWorkerNowAction, saveModelsAction } from "./actions";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const CONFIG_GROUPS: { label: string; keys: EnvKey[] }[] = [
   { label: "Supabase", keys: ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"] },
   { label: "Application", keys: ["APP_URL", "TOKEN_ENCRYPTION_KEY", "CRON_SECRET"] },
   { label: "Claude", keys: ["ANTHROPIC_API_KEY", "CLAUDE_MODEL_OPUS", "CLAUDE_MODEL_SONNET", "CLAUDE_MODEL_HAIKU"] },
   { label: "Voyage AI (embeddings)", keys: ["VOYAGE_API_KEY"] },
+  { label: "Gemini (analyse des vidéos par lien)", keys: ["GEMINI_API_KEY"] },
   { label: "YouTube (Google)", keys: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_API_KEY"] },
   { label: "Instagram (Meta)", keys: ["META_APP_ID", "META_APP_SECRET"] },
   { label: "TikTok", keys: ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"] },

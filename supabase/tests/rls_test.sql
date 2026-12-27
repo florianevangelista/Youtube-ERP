@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(18);
+select plan(22);
 
 -- Two users, each owning one brand.
 insert into auth.users (id, email, aud, role) values
@@ -133,6 +133,37 @@ select is(
   (select v from ids where k = 'brand_b'),
   'its private metrics follow it'
 );
+
+-- Video imports: private to the brand, analysis readable through the import.
+insert into public.library_imports (id, brand_id, video_id, source_url)
+  select '00000000-0000-0000-0000-00000000e001', i.v, v.id, 'https://www.youtube.com/watch?v=vid_b'
+  from ids i, public.videos v where i.k = 'brand_a' and v.external_id = 'vid_b';
+insert into public.video_breakdowns (video_id, analysis, model, prompt_version)
+  select id, '{}'::jsonb, 'test', 1 from public.videos where external_id in ('vid_b', 'vid_new');
+insert into public.library_items (brand_id, type, import_id)
+  select v, 'script', '00000000-0000-0000-0000-00000000e001' from ids where k = 'brand_a';
+select throws_ok(
+  $$insert into public.library_items (brand_id, type, import_id)
+    select v, 'script', '00000000-0000-0000-0000-00000000e001' from ids where k = 'brand_a'$$,
+  '23505', null, 'an import never files the same kind of item twice'
+);
+delete from public.tracked_sources where channel_id = '00000000-0000-0000-0000-00000000c002';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select is(
+  (select count(*)::int from public.video_breakdowns), 2,
+  'a brand reads the analysis of the videos it imported or follows'
+);
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
+select is(
+  (select count(*)::int from public.library_imports), 0,
+  'user B cannot see the imports of brand A'
+);
+select is(
+  (select count(*)::int from public.video_breakdowns), 1,
+  'user B cannot see the analysis of a video only brand A imported'
+);
+reset role;
 
 select * from finish();
 rollback;

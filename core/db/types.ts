@@ -407,16 +407,42 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"library_items": {
+                },"library_imports": {
                   Row: {
-                    "brand_id": string,"content_text": string,"created_at": string,"file_path": string | null,"fts": unknown,"id": string,"index_error": string | null,"index_status": string,"is_winner": boolean,"linked_video_id": string | null,"metadata": NonNullable<Json>,"notes": string,"platform": string | null,"source_url": string | null,"tags": (string)[],"title": string,"type": string,"updated_at": string
+                    "attempts": number,"brand_id": string,"created_at": string,"error": string | null,"id": string,"source_url": string,"status": string,"updated_at": string,"video_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "brand_id": string,"content_text"?: string,"created_at"?: string,"file_path"?: string | null,"fts"?: never,"id"?: string,"index_error"?: string | null,"index_status"?: string,"is_winner"?: boolean,"linked_video_id"?: string | null,"metadata"?: NonNullable<Json>,"notes"?: string,"platform"?: string | null,"source_url"?: string | null,"tags"?: (string)[],"title"?: string,"type": string,"updated_at"?: string
+                    "attempts"?: number,"brand_id": string,"created_at"?: string,"error"?: string | null,"id"?: string,"source_url": string,"status"?: string,"updated_at"?: string,"video_id": string
                   }
                   Update: {
-                    "brand_id"?: string,"content_text"?: string,"created_at"?: string,"file_path"?: string | null,"fts"?: never,"id"?: string,"index_error"?: string | null,"index_status"?: string,"is_winner"?: boolean,"linked_video_id"?: string | null,"metadata"?: NonNullable<Json>,"notes"?: string,"platform"?: string | null,"source_url"?: string | null,"tags"?: (string)[],"title"?: string,"type"?: string,"updated_at"?: string
+                    "attempts"?: number,"brand_id"?: string,"created_at"?: string,"error"?: string | null,"id"?: string,"source_url"?: string,"status"?: string,"updated_at"?: string,"video_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "library_imports_brand_id_fkey"
+      columns: ["brand_id"]
+isOneToOne: false
+      referencedRelation: "brands"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "library_imports_video_id_fkey"
+      columns: ["video_id"]
+isOneToOne: false
+      referencedRelation: "videos"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"library_items": {
+                  Row: {
+                    "brand_id": string,"content_text": string,"created_at": string,"file_path": string | null,"fts": unknown,"id": string,"import_id": string | null,"index_error": string | null,"index_status": string,"is_winner": boolean,"linked_video_id": string | null,"metadata": NonNullable<Json>,"notes": string,"platform": string | null,"source_url": string | null,"tags": (string)[],"title": string,"type": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "brand_id": string,"content_text"?: string,"created_at"?: string,"file_path"?: string | null,"fts"?: never,"id"?: string,"import_id"?: string | null,"index_error"?: string | null,"index_status"?: string,"is_winner"?: boolean,"linked_video_id"?: string | null,"metadata"?: NonNullable<Json>,"notes"?: string,"platform"?: string | null,"source_url"?: string | null,"tags"?: (string)[],"title"?: string,"type": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "brand_id"?: string,"content_text"?: string,"created_at"?: string,"file_path"?: string | null,"fts"?: never,"id"?: string,"import_id"?: string | null,"index_error"?: string | null,"index_status"?: string,"is_winner"?: boolean,"linked_video_id"?: string | null,"metadata"?: NonNullable<Json>,"notes"?: string,"platform"?: string | null,"source_url"?: string | null,"tags"?: (string)[],"title"?: string,"type"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -424,6 +450,12 @@ isOneToOne: false
       columns: ["brand_id"]
 isOneToOne: false
       referencedRelation: "brands"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "library_items_import_id_fkey"
+      columns: ["import_id"]
+isOneToOne: false
+      referencedRelation: "library_imports"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "library_items_linked_video_id_fkey"
@@ -796,6 +828,26 @@ isOneToOne: false
       columns: ["channel_id"]
 isOneToOne: false
       referencedRelation: "source_channels"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"video_breakdowns": {
+                  Row: {
+                    "analysis": NonNullable<Json>,"created_at": string,"has_transcript": boolean,"model": string,"prompt_version": number,"video_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "analysis": NonNullable<Json>,"created_at"?: string,"has_transcript"?: boolean,"model": string,"prompt_version": number,"video_id": string
+                  }
+                  Update: {
+                    "analysis"?: NonNullable<Json>,"created_at"?: string,"has_transcript"?: boolean,"model"?: string,"prompt_version"?: number,"video_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "video_breakdowns_video_id_fkey"
+      columns: ["video_id"]
+isOneToOne: true
+      referencedRelation: "videos"
       referencedColumns: ["id"]
     }
                   ]

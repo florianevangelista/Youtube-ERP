@@ -242,7 +242,7 @@ L’app n’utilise que les API officielles. Ce qui suit a été vérifié en d�
 - Données de la chaîne (YouTube Analytics API) : `views`, `engagedViews`, `estimatedMinutesWatched`, `averageViewDuration`, `averageViewPercentage`, `videoThumbnailImpressions`, `videoThumbnailImpressionsClickRate`, courbe de rétention (`audienceWatchRatio` sur 100 points de `elapsedVideoTimeRatio`), `relativeRetentionPerformance`, `likes`, `shares`, `comments`, `subscribersGained`, sources de trafic ([métriques](https://developers.google.com/youtube/analytics/metrics)).
 - Définition d’une vue : depuis le 24 août 2026, une vue publique compte dès la première image, sur tous les formats, y compris une lecture lancée au survol. L’ancienne définition s’appelle « vue engagée ». Les totaux existants ne sont pas recalculés ([annonce YouTube](https://blog.youtube/inside-youtube/engaged-views-youtube-explained/)). Les conséquences sont traitées dans le moteur d’analyse.
 - A/B tests (Test & Compare) : jusqu’à 3 titres, miniatures ou combinaisons ; le gagnant est désigné au temps de visionnage, pas au taux de clic ([aide YouTube](https://support.google.com/youtube/answer/16391400)). Aucune API connue pour lire les résultats : saisie manuelle dans l’app.
-- Transcriptions des vidéos d’autres chaînes : non supposées disponibles. L’utilisateur les colle dans la bibliothèque s’il veut les analyser.
+- Transcriptions des vidéos d’autres chaînes : non disponibles par l’API YouTube. L’import par lien les obtient avec Gemini, qui accepte officiellement l’adresse d’une vidéo YouTube publique (fonction en préversion, 8 h de vidéo par jour en palier gratuit) ; sinon l’utilisateur les colle dans la bibliothèque.
 - Shorts : l’API ne les signale pas explicitement. Détection par heuristique (durée de 3 min maximum et format vertical), à confirmer.
 
 ### Instagram
@@ -339,6 +339,7 @@ La bibliothèque est la matière première des outils ; les identités en sont l
 
 - Une bibliothèque par marque, classée par plateforme (YouTube, Instagram, TikTok ou toutes).
 - Types : script, accroche, titre, miniature, visuel (image ou capture de plan), sujet, format, autre.
+- Import d’une vidéo YouTube par lien : à partir de l’adresse seule, l’app récupère titre, description, tags, miniature, script, accroche, structure et style visuel, puis range chaque élément sous son type. L’analyse est partagée entre marques (jamais payée deux fois). Pas de capture d’image extraite de la vidéo : le style est décrit.
 - Ajout : coller un texte, importer une image, coller un lien (l’app récupère titre, miniature et statistiques quand c’est une vidéo YouTube ou un compte suivi), ou bouton « Ajouter à la bibliothèque » depuis la veille.
 - Champs : titre, contenu, fichier, lien source, tags, notes, plateforme, case « référence gagnante », vidéo liée.
 - Indexation : chaque élément est découpé en passages (un script par section ou paragraphe, une accroche = un passage) puis vectorisé. Les images reçoivent une description par Claude, elle aussi vectorisée.
@@ -842,7 +843,7 @@ Ces limites sont assumées dans la conception ; l’interface les signale là o�
 
 - TikTok : aucune donnée concurrente ; la rétention se limite à la durée moyenne et au taux de visionnage complet, sans courbe.
 - Instagram : Business Discovery ne couvre que les comptes professionnels ; le taux d’abandon à 3 s est une métrique estimée, encore en développement ; les données de compte ne sont gardées que 90 jours.
-- YouTube : résultats des A/B tests saisis à la main ; transcriptions des autres chaînes non disponibles ; rupture de définition de la vue au 24 août 2026 ; 10 000 unités et 100 recherches par jour pour toutes les marques réunies.
+- YouTube : résultats des A/B tests saisis à la main ; transcriptions des autres chaînes obtenues par Gemini (préversion, peut refuser certaines vidéos) ; rupture de définition de la vue au 24 août 2026 ; 10 000 unités et 100 recherches par jour pour toutes les marques réunies.
 - Titres : aucune méthode ne prédit bien le gagnant, d’où l’A/B test systématique.
 - Les traits gagnants de la niche sont des corrélations, donc des hypothèses jusqu’à preuve par un test.
 - Les études citées portent sur d’autres modèles ou d’autres contextes (modèles open source, extraits littéraires, titres de presse, prépublications) : ce sont des ordres de grandeur, pas des garanties.

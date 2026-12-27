@@ -92,6 +92,33 @@ export const libraryDescribeSchema = z.object({
   objects: strList,
 });
 
+/** Video imported from its link, watched by Gemini. Transcript last: it is by far the longest part. */
+export const libraryBreakdownSchema = z.object({
+  language: str,
+  topic: str,
+  angle: str,
+  promise: str,
+  summary: str,
+  hook: z.object({ text: str, type: str, why: str, endSeconds: z.number() }),
+  structure: z.array(z.object({ start: z.number(), role: str, content: str })),
+  callToAction: str,
+  visual: z.object({
+    style: str,
+    colors: strList,
+    setting: str,
+    framing: str,
+    onScreenText: str,
+    graphics: str,
+    editing: str,
+    pace: str,
+    recurring: strList,
+  }),
+  scenes: z.array(z.object({ start: z.number(), description: str })),
+  sound: z.object({ voice: str, music: str }),
+  tags: strList,
+  transcript: z.array(z.object({ start: z.number(), text: str })),
+});
+
 export const topicsLabelSchema = z.object({ label: str });
 
 export const topicsAngleSchema = z.object({
@@ -250,6 +277,7 @@ export const PROMPT_SCHEMAS = {
   "identity.writing.revise": identityWritingReviseSchema,
   "identity.visual": identityVisualSchema,
   "library.describe": libraryDescribeSchema,
+  "library.breakdown": libraryBreakdownSchema,
   "topics.label": topicsLabelSchema,
   "topics.angle": topicsAngleSchema,
   "script.prepare": scriptPrepareSchema,
@@ -273,6 +301,7 @@ export const PROMPT_SCHEMAS = {
 export type PromptKey = keyof typeof PROMPT_SCHEMAS;
 export type PromptOutput<K extends PromptKey> = z.infer<(typeof PROMPT_SCHEMAS)[K]>;
 
+export type VideoBreakdown = z.infer<typeof libraryBreakdownSchema>;
 export type VideoFeatures = z.infer<typeof videoFeaturesSchema>;
 export type WritingProfile = z.infer<typeof writingProfile>;
 export type VisualProfile = z.infer<typeof identityVisualSchema>;

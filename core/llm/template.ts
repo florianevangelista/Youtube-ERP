@@ -41,7 +41,8 @@ export function renderTemplate(template: string, vars: Record<string, unknown>):
 export type PromptFile = {
   key: string;
   version: number;
-  tier: "opus" | "sonnet" | "haiku";
+  /** "video": the prompt watches a video and runs on Gemini instead of Claude. */
+  tier: "opus" | "sonnet" | "haiku" | "video";
   effort: "low" | "medium" | "high" | "xhigh" | "max";
   maxTokens: number;
   system: string;
@@ -64,7 +65,7 @@ export function parsePromptFile(source: string): PromptFile {
     throw new TemplateError(`Le prompt ${meta.key ?? "?"} doit contenir <system> et <user>`);
   }
   const tier = meta.tier as PromptFile["tier"];
-  if (!["opus", "sonnet", "haiku"].includes(tier)) throw new TemplateError(`Niveau de modèle invalide : ${meta.tier}`);
+  if (!["opus", "sonnet", "haiku", "video"].includes(tier)) throw new TemplateError(`Niveau de modèle invalide : ${meta.tier}`);
   const effort = (meta.effort ?? "medium") as PromptFile["effort"];
   return {
     key: meta.key ?? "",

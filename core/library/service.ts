@@ -7,20 +7,9 @@ import { deleteEmbeddings } from "@/core/embeddings/store";
 import { enqueueJob } from "@/core/jobs/queue";
 import { invalidateBrandContext } from "@/core/brand-context";
 import type { UploadedFile } from "@/core/storage/uploads";
+import { LIBRARY_TYPES, LIBRARY_TYPE_LABELS, type LibraryType } from "./types";
 
-export const LIBRARY_TYPES = ["script", "hook", "title", "thumbnail", "visual", "topic", "format", "other"] as const;
-export type LibraryType = (typeof LIBRARY_TYPES)[number];
-
-export const LIBRARY_TYPE_LABELS: Record<LibraryType, string> = {
-  script: "Script",
-  hook: "Accroche",
-  title: "Titre",
-  thumbnail: "Miniature",
-  visual: "Visuel",
-  topic: "Sujet",
-  format: "Format",
-  other: "Autre",
-};
+export { LIBRARY_TYPES, LIBRARY_TYPE_LABELS, type LibraryType };
 
 export type NewLibraryItem = {
   type: LibraryType;
@@ -32,6 +21,8 @@ export type NewLibraryItem = {
   notes?: string;
   isWinner?: boolean;
   linkedVideoId?: string | null;
+  /** Video import that produced this item (core/library/import). */
+  importId?: string | null;
   metadata?: Record<string, unknown>;
   /** A file already uploaded to Storage under the brand's folder (see core/storage/uploads). */
   file?: UploadedFile | null;
@@ -60,6 +51,7 @@ export async function createLibraryItem(brandId: string, input: NewLibraryItem):
       notes: input.notes ?? "",
       is_winner: input.isWinner ?? false,
       linked_video_id: input.linkedVideoId ?? null,
+      import_id: input.importId ?? null,
       metadata: asJson({ ...(input.metadata ?? {}), fileType: input.file?.type ?? null }),
     })
     .select("id")
@@ -157,7 +149,16 @@ export async function libraryExamples(brandId: string, query: string, types: str
   try {
     const hits = await searchLibrary(brandId, query, { types, limit });
     if (hits.length === 0) return "Aucun exemple pertinent dans la bibliothèque.";
-    return hits.map((h) => `- [${h.type}${h.isWinner ? ", gagnant" : ""}] ${h.title} : ${h.text.slice(0, 500)}`).join("\n");
+    // Imported videos of other creators inspire, they must never be copied.
+    const { data } = await createAdminClient()
+      .from("library_items")
+      .select("id, metadata")
+      .in("id", [...new Set(hits.map((h) => h.itemId))])
+      .not("import_id", "is", null);
+    const foreign = new Set((data ?? []).filter((i) => (i.metadata as Record<string, unknown> | null)?.ownVideo !== true).map((i) => i.id));
+    return hits
+      .map((h) => `- [${h.type}${h.isWinner ? ", gagnant" : ""}${foreign.has(h.itemId) ? ", vidéo d'un autre créateur : s'en inspirer, ne jamais recopier" : ""}] ${h.title} : ${h.text.slice(0, 500)}`)
+      .join("\n");
   } catch {
     return "Bibliothèque indisponible.";
   }

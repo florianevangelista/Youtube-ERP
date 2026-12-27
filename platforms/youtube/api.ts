@@ -72,6 +72,8 @@ export type YtVideo = {
     description?: string;
     publishedAt?: string;
     channelId?: string;
+    channelTitle?: string;
+    tags?: string[];
     liveBroadcastContent?: string;
     thumbnails?: Record<string, { url: string; width?: number; height?: number }>;
   };

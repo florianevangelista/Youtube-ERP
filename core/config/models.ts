@@ -32,7 +32,14 @@ const PRICING_BY_FAMILY: Record<ModelTier, ModelPricing> = {
   haiku: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
 };
 
+/** Video analysis (Gemini), paid-tier rates: the free tier costs nothing. */
+const GEMINI_PRICING = {
+  flashLite: { input: 0.3, output: 2.5, cacheRead: 0.03, cacheWrite: 0 },
+  standard: { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 0 },
+} satisfies Record<string, ModelPricing>;
+
 export function pricingForModel(model: string): ModelPricing {
+  if (model.startsWith("gemini")) return model.includes("flash-lite") ? GEMINI_PRICING.flashLite : GEMINI_PRICING.standard;
   if (model.includes("opus")) return PRICING_BY_FAMILY.opus;
   if (model.includes("haiku")) return PRICING_BY_FAMILY.haiku;
   return PRICING_BY_FAMILY.sonnet;
@@ -78,6 +85,13 @@ export class ModelNotConfiguredError extends Error {
     super(`Aucun modèle Claude configuré pour le niveau « ${tier} » (variable ${ENV_KEYS[tier]}).`);
     this.name = "ModelNotConfiguredError";
   }
+}
+
+/** Model that watches videos from a link (GEMINI_MODEL, else this default). */
+const DEFAULT_VIDEO_MODEL = "gemini-helium";
+
+export function resolveVideoModel(): string {
+  return serverEnv().GEMINI_MODEL ?? DEFAULT_VIDEO_MODEL;
 }
 
 export async function resolveModel(tier: ModelTier): Promise<string> {

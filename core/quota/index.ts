@@ -22,6 +22,9 @@ export function quotaLimit(key: QuotaKey): number {
       return intEnv("INSTAGRAM_DAILY_CALL_LIMIT", 4_000);
     case "tiktok":
       return 20_000;
+    case "gemini_video":
+      // Free tier: 8 hours of YouTube video per day (kept 20 minutes below).
+      return intEnv("GEMINI_DAILY_VIDEO_MINUTES", 460);
   }
 }
 
