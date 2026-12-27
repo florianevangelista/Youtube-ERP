@@ -49,7 +49,8 @@ export async function callGemini(params: {
           role: "user",
           parts: [
             {
-              fileData: { fileUri: params.video.url },
+              // The type is required as soon as mediaProcessing is set.
+              fileData: { fileUri: params.video.url, mimeType: "video/mp4" },
               // Explicit: videoMetadata is only accepted with static processing.
               mediaProcessing: "STATIC",
               videoMetadata: { fps: samplingFps(params.video.durationS) },

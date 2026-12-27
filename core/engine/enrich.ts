@@ -31,10 +31,24 @@ export async function enrichBatch(deadline: number, batch = 8): Promise<{ proces
       .order("first_seen_at", { ascending: false })
       .limit(batch);
     if (!videos || videos.length === 0) return { processed, remaining: false };
+    const { data: known } = await admin
+      .from("video_features")
+      .select("video_id, features")
+      .in("video_id", videos.map((v) => v.id))
+      .order("created_at");
+    const knownFeatures = new Map((known ?? []).map((k) => [k.video_id, k.features as unknown as VideoFeatures]));
+    // One embeddings call per batch: providers limit the calls per minute.
+    const inputs: EmbeddingInput[] = [];
+    const ready: string[] = [];
+    let outOfTime = false;
     for (const v of videos) {
-      if (Date.now() >= deadline - 20_000) return { processed, remaining: true };
-      let features: VideoFeatures | null = null;
-      if (llm) {
+      if (Date.now() >= deadline - 20_000) {
+        outOfTime = true;
+        break;
+      }
+      // Already analysed when a previous run stopped before the embeddings.
+      let features: VideoFeatures | null = knownFeatures.get(v.id) ?? null;
+      if (llm && !features) {
         try {
           const res = await runPrompt(
             "video.features",
@@ -60,19 +74,21 @@ export async function enrichBatch(deadline: number, batch = 8): Promise<{ proces
         }
       }
       if (emb) {
-        const inputs: EmbeddingInput[] = [
+        inputs.push(
           { entityType: "video", entityId: v.id, kind: "title", text: v.title || "(sans titre)", brandId: null },
           { entityType: "video", entityId: v.id, kind: "topic", text: topicText(v.title, v.description, features), brandId: null },
-        ];
+        );
         if (features?.thumbnail.description) {
           inputs.push({ entityType: "video", entityId: v.id, kind: "thumbnail", text: features.thumbnail.description, brandId: null });
         }
-        await upsertEmbeddings(inputs);
       }
-      // Without Claude, keep the video for a later full enrichment.
-      if (llm) await admin.from("videos").update({ enriched_at: new Date().toISOString() }).eq("id", v.id);
-      processed++;
+      ready.push(v.id);
     }
+    await upsertEmbeddings(inputs);
+    // Without Claude, keep the videos for a later full enrichment.
+    if (llm && ready.length) await admin.from("videos").update({ enriched_at: new Date().toISOString() }).in("id", ready);
+    processed += ready.length;
+    if (outOfTime) return { processed, remaining: true };
     if (!llm) return { processed, remaining: false };
   }
   return { processed, remaining: true };

@@ -1,5 +1,6 @@
 import "server-only";
 import { requireEnv, serverEnv } from "@/core/config/env";
+import { RetryLaterError } from "@/core/jobs/types";
 
 /** Dimension fixed by the database schema (vector(1024)). */
 export const EMBEDDING_DIMENSION = 1024;
@@ -20,6 +21,7 @@ async function sleep(ms: number) {
 
 async function embedBatch(texts: string[], inputType: "document" | "query"): Promise<number[][]> {
   const apiKey = requireEnv("VOYAGE_API_KEY");
+  let lastStatus = 0;
   for (let attempt = 0; attempt < 4; attempt++) {
     const res = await fetch(ENDPOINT, {
       method: "POST",
@@ -33,6 +35,7 @@ async function embedBatch(texts: string[], inputType: "document" | "query"): Pro
       }),
     });
     if (res.status === 429 || res.status >= 500) {
+      lastStatus = res.status;
       await sleep(1000 * Math.pow(2, attempt));
       continue;
     }
@@ -47,7 +50,12 @@ async function embedBatch(texts: string[], inputType: "document" | "query"): Pro
     }
     return out;
   }
-  throw new Error("Voyage AI indisponible après plusieurs tentatives");
+  // Accounts without a payment method only get a few requests per minute:
+  // jobs wait for the next window instead of counting a failed attempt.
+  throw new RetryLaterError(
+    lastStatus === 429 ? "Voyage AI : limite d'appels par minute atteinte, reprise automatique dans une minute." : `Voyage AI indisponible (${lastStatus}), reprise automatique.`,
+    new Date(Date.now() + 65_000),
+  );
 }
 
 /** Embeds texts in batches. Empty strings are replaced by a single space. */

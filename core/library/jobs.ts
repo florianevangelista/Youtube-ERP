@@ -1,6 +1,6 @@
 import "server-only";
 import type { JobHandler } from "@/core/jobs/types";
-import { PermanentJobError } from "@/core/jobs/types";
+import { PermanentJobError, RetryLaterError } from "@/core/jobs/types";
 import { asJson } from "@/core/db/helpers";
 import { hasEnv } from "@/core/config/env";
 import { chunkText, type ChunkableType } from "@/core/embeddings/chunk";
@@ -68,6 +68,8 @@ const indexItem: JobHandler = async (payload, { admin }) => {
     await admin.from("library_items").update({ index_status: "indexed", index_error: null }).eq("id", itemId);
     return { result: asJson({ passages: passages.length, embedded: hasEnv("VOYAGE_API_KEY") }) };
   } catch (error) {
+    // Only postponed: the item stays "pending".
+    if (error instanceof RetryLaterError) throw error;
     await admin
       .from("library_items")
       .update({ index_status: "error", index_error: error instanceof Error ? error.message.slice(0, 300) : String(error) })
