@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { requireAdmin } from "@/core/auth/session";
 import { hasEnv, type EnvKey } from "@/core/config/env";
 import { MODEL_TIERS, resolveAllModels, TIER_LABELS } from "@/core/config/models";
@@ -5,16 +6,15 @@ import { createAdminClient } from "@/core/db/admin";
 import { getQuotaHistory, getQuotaUsageToday } from "@/core/quota";
 import { QUOTA_LABELS, type QuotaKey } from "@/core/quota/time";
 import { ActionButton } from "@/components/app/action-button";
-import { ActionForm } from "@/components/app/action-form";
+import { ActionForm, Field, SubmitButton } from "@/components/app/action-form";
 import { SeriesChart } from "@/components/app/charts";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { fmtDateTime, fmtEuro, fmtInt } from "@/lib/format";
+import { fmtDateTime, fmtDay, fmtEuro, fmtInt } from "@/lib/format";
 import { daysAgoIso } from "@/lib/dates";
 import { cancelJobAction, retryJobAction, runSchedulerAction, runWorkerNowAction, saveModelsAction } from "./actions";
 
@@ -32,6 +32,8 @@ const CONFIG_GROUPS: { label: string; keys: EnvKey[] }[] = [
   { label: "TikTok Business", keys: ["TIKTOK_BUSINESS_APP_ID", "TIKTOK_BUSINESS_SECRET"] },
 ];
 const JOB_STATUS: Record<string, string> = { pending: "en attente", running: "en cours", done: "terminée", failed: "échouée", cancelled: "annulée" };
+
+export const metadata: Metadata = { title: "Réglages globaux" };
 
 export default async function GlobalSettingsPage() {
   await requireAdmin();
@@ -59,7 +61,7 @@ export default async function GlobalSettingsPage() {
   const totalCost = [...byPrompt.values()].reduce((s, e) => s + e.cost, 0);
   const days = [...new Set(history.map((h) => h.day))].sort();
   const quotaKeys = [...new Set(history.map((h) => h.key))] as QuotaKey[];
-  const chart = days.map((d) => ({ x: d.slice(5), ...Object.fromEntries(quotaKeys.map((k) => [k, history.find((h) => h.day === d && h.key === k)?.units ?? 0])) }));
+  const chart = days.map((d) => ({ x: fmtDay(d), ...Object.fromEntries(quotaKeys.map((k) => [k, history.find((h) => h.day === d && h.key === k)?.units ?? 0])) }));
 
   return (
     <div className="max-w-5xl space-y-6">
@@ -71,9 +73,9 @@ export default async function GlobalSettingsPage() {
           {CONFIG_GROUPS.map((g) => (
             <div key={g.label}>
               <p className="font-medium">{g.label}</p>
-              <ul className="text-xs">
+              <ul className="text-xs [overflow-wrap:anywhere]">
                 {g.keys.map((k) => (
-                  <li key={k} className={hasEnv(k) ? "text-emerald-700" : "text-muted-foreground"}>{hasEnv(k) ? "✓" : "○"} {k}</li>
+                  <li key={k} className={hasEnv(k) ? "text-success" : "text-muted-foreground"}><span aria-hidden="true">{hasEnv(k) ? "✓" : "○"}</span> {k}{!hasEnv(k) && " (absente)"}</li>
                 ))}
               </ul>
             </div>
@@ -86,13 +88,12 @@ export default async function GlobalSettingsPage() {
         <CardContent>
           <ActionForm action={saveModelsAction} className="space-y-2">
             {MODEL_TIERS.map((tier) => (
-              <div key={tier} className="grid grid-cols-[180px_1fr_auto] items-center gap-2 text-sm">
-                <span>{TIER_LABELS[tier]}</span>
-                <Input name={tier} defaultValue={models[tier].source === "override" ? (models[tier].model ?? "") : ""} placeholder={models[tier].model ?? "non configuré"} />
-                <Badge variant="outline">{models[tier].source === "override" ? "remplacé" : models[tier].source === "env" ? "variable d'env." : "absent"}</Badge>
+              <div key={tier} className="grid grid-cols-[1fr_auto] items-end gap-2 text-sm">
+                <Field label={TIER_LABELS[tier]} name={tier}><Input name={tier} defaultValue={models[tier].source === "override" ? (models[tier].model ?? "") : ""} placeholder={models[tier].model ?? "non configuré"} /></Field>
+                <Badge variant="outline" className="mb-2">{models[tier].source === "override" ? "remplacé" : models[tier].source === "env" ? "variable d'env." : "absent"}</Badge>
               </div>
             ))}
-            <Button type="submit" size="sm">Enregistrer</Button>
+            <SubmitButton pendingLabel="Enregistrement…">Enregistrer</SubmitButton>
           </ActionForm>
         </CardContent>
       </Card>
@@ -103,8 +104,8 @@ export default async function GlobalSettingsPage() {
           <div className="grid gap-3 md:grid-cols-2">
             {quotas.map((q) => (
               <div key={q.key} className="text-sm">
-                <div className="flex justify-between text-xs"><span>{QUOTA_LABELS[q.key]} ({q.day})</span><span>{fmtInt(q.units)} / {fmtInt(q.limit)} · {fmtInt(q.calls)} appels</span></div>
-                <Progress value={Math.min(100, q.ratio * 100)} />
+                <div className="flex flex-wrap justify-between gap-x-2 text-xs"><span>{QUOTA_LABELS[q.key]} ({q.day})</span><span>{fmtInt(q.units)} / {fmtInt(q.limit)} · {fmtInt(q.calls)} appels</span></div>
+                <Progress aria-label={QUOTA_LABELS[q.key]} value={Math.min(100, q.ratio * 100)} />
               </div>
             ))}
           </div>
@@ -116,11 +117,11 @@ export default async function GlobalSettingsPage() {
         <CardHeader><CardTitle className="text-base">Coûts Claude (30 jours)</CardTitle><CardDescription>Estimation à partir des jetons journalisés : {fmtEuro(totalCost)}.</CardDescription></CardHeader>
         <CardContent>
           {byPrompt.size === 0 ? <p className="text-sm text-muted-foreground">Aucun appel.</p> : (
-            <Table>
+            <Table className="table-stack">
               <TableHeader><TableRow><TableHead>Module · prompt</TableHead><TableHead>Appels</TableHead><TableHead>Échecs</TableHead><TableHead>Jetons</TableHead><TableHead>Coût</TableHead></TableRow></TableHeader>
               <TableBody>
                 {[...byPrompt.entries()].sort((a, b) => b[1].cost - a[1].cost).map(([k, e]) => (
-                  <TableRow key={k}><TableCell>{k}</TableCell><TableCell>{e.calls}</TableCell><TableCell>{e.failures}</TableCell><TableCell>{fmtInt(e.tokens)}</TableCell><TableCell>{fmtEuro(e.cost)}</TableCell></TableRow>
+                  <TableRow key={k}><TableCell>{k}</TableCell><TableCell data-label="Appels">{e.calls}</TableCell><TableCell data-label="Échecs">{e.failures}</TableCell><TableCell data-label="Jetons">{fmtInt(e.tokens)}</TableCell><TableCell data-label="Coût">{fmtEuro(e.cost)}</TableCell></TableRow>
                 ))}
               </TableBody>
             </Table>
@@ -143,19 +144,19 @@ export default async function GlobalSettingsPage() {
             <ActionButton variant="outline" action={runSchedulerAction.bind(null, "monthly")}>Planification mensuelle</ActionButton>
           </div>
           {(jobs ?? []).length === 0 ? <p className="text-sm text-muted-foreground">Aucune tâche en attente ni en échec.</p> : (
-            <Table>
-              <TableHeader><TableRow><TableHead>Type</TableHead><TableHead>Statut</TableHead><TableHead>Essais</TableHead><TableHead>Prochaine exécution</TableHead><TableHead>Erreur</TableHead><TableHead /></TableRow></TableHeader>
+            <Table className="table-stack">
+              <TableHeader><TableRow><TableHead>Type</TableHead><TableHead>Statut</TableHead><TableHead>Essais</TableHead><TableHead>Prochaine exécution</TableHead><TableHead>Erreur</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
               <TableBody>
                 {(jobs ?? []).map((j) => (
                   <TableRow key={j.id}>
                     <TableCell className="font-mono text-xs">{j.type}</TableCell>
                     <TableCell><Badge variant={j.status === "failed" ? "destructive" : "outline"}>{JOB_STATUS[j.status]}</Badge></TableCell>
-                    <TableCell className="text-xs">{j.attempts}/{j.max_attempts}</TableCell>
-                    <TableCell className="text-xs">{fmtDateTime(j.run_after)}</TableCell>
-                    <TableCell className="max-w-xs truncate text-xs" title={j.last_error ?? ""}>{j.last_error}</TableCell>
+                    <TableCell data-label="Essais" className="text-xs">{j.attempts}/{j.max_attempts}</TableCell>
+                    <TableCell data-label="Prochaine exécution" className="text-xs">{fmtDateTime(j.run_after)}</TableCell>
+                    <TableCell className="max-w-xs truncate text-xs max-md:whitespace-normal" title={j.last_error ?? ""}>{j.last_error}</TableCell>
                     <TableCell className="whitespace-nowrap">
                       {j.status === "failed" && <ActionButton size="sm" variant="ghost" action={retryJobAction.bind(null, j.id)}>Relancer</ActionButton>}
-                      {j.status !== "running" && <ActionButton size="sm" variant="ghost" action={cancelJobAction.bind(null, j.id)}>Annuler</ActionButton>}
+                      {j.status !== "running" && <ActionButton size="sm" variant="ghost" action={cancelJobAction.bind(null, j.id)}>Annuler la tâche</ActionButton>}
                     </TableCell>
                   </TableRow>
                 ))}

@@ -3,11 +3,12 @@ import { getContent, scriptMaterial } from "@/core/contents/service";
 import { hasEnv } from "@/core/config/env";
 import type { ContentTabProps } from "@/core/modules/types";
 import { ActionButton } from "@/components/app/action-button";
-import { ActionForm } from "@/components/app/action-form";
+import { ActionForm, Field, SubmitButton } from "@/components/app/action-form";
+import { Notice } from "@/components/app/notice";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { fmtDecimal } from "@/lib/format";
 import { addManualTitleAction, generateHookTextsAction, generateTitlesAction, selectTitleAction } from "./actions";
 import { titleBatches, type TitleCandidate } from "./queries";
 
@@ -31,7 +32,7 @@ const METHOD_LABELS: Record<string, string> = {
 
 function scoreLabel(c: TitleCandidate): string {
   if (c.predicted_score == null) return "";
-  return c.scoring_method === "claude" ? `${Math.round(c.predicted_score)}/100 (subjectif)` : `${c.predicted_score.toFixed(2)}× prédit`;
+  return c.scoring_method === "claude" ? `${Math.round(c.predicted_score)}/100 (subjectif)` : `${fmtDecimal(c.predicted_score, 2)}× prédit`;
 }
 
 export default async function TitlesTab({ brandId, contentId }: ContentTabProps) {
@@ -49,8 +50,8 @@ export default async function TitlesTab({ brandId, contentId }: ContentTabProps)
 
   return (
     <div className="space-y-4">
-      {!llm && <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">ANTHROPIC_API_KEY absente : la génération est désactivée, l&apos;ajout manuel reste possible.</p>}
-      {!script.hasScript && <p className="rounded-md bg-muted p-3 text-sm">Pas encore de script : les titres seront générés depuis le sujet, sans vérification de la promesse.</p>}
+      {!llm && <Notice variant="warning">ANTHROPIC_API_KEY absente : la génération est désactivée, l&apos;ajout manuel reste possible.</Notice>}
+      {!script.hasScript && <Notice>Pas encore de script : les titres seront générés depuis le sujet, sans vérification de la promesse.</Notice>}
 
       {isShort && !onlyYoutube && (
         <Card>
@@ -162,10 +163,10 @@ function CandidateList({ items, selectedId, select }: { items: TitleCandidate[];
 
 function ManualAdd({ brandId, contentId, kind }: { brandId: string; contentId: string; kind: "title" | "hook_text" }) {
   return (
-    <ActionForm action={addManualTitleAction.bind(null, brandId, contentId)} resetOnSuccess className="flex gap-2">
+    <ActionForm action={addManualTitleAction.bind(null, brandId, contentId)} resetOnSuccess className="flex items-end gap-2">
       <input type="hidden" name="kind" value={kind} />
-      <Input name="text" placeholder={kind === "title" ? "Ajouter un titre à la main" : "Ajouter une accroche à la main"} required />
-      <Button type="submit" variant="outline">Ajouter</Button>
+      <Field label={kind === "title" ? "Ajouter un titre à la main" : "Ajouter une accroche à la main"} name="text" className="flex-1"><Input name="text" required /></Field>
+      <SubmitButton variant="outline" pendingLabel="Ajout…">Ajouter</SubmitButton>
     </ActionForm>
   );
 }

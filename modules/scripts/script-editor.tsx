@@ -2,10 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
+import { SaveBar, useUnsavedChanges, useUnsavedGuard } from "@/components/app/unsaved-guard";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/action";
 import type { ScriptBlock } from "@/prompts/schemas";
 
@@ -23,6 +26,8 @@ export function ScriptEditor({
 }) {
   const [blocks, setBlocks] = useState(initial);
   const [dirty, setDirty] = useState(false);
+  const [busyBlock, setBusyBlock] = useState<string | null>(null);
+  useUnsavedChanges(dirty);
   const [instr, setInstr] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -34,7 +39,7 @@ export function ScriptEditor({
     start(async () => {
       const res = await fn();
       if (res.ok) {
-        toast.success(res.message ?? "OK");
+        toast.success(res.message ?? "C'est fait");
         setDirty(false);
         router.refresh();
       } else toast.error(res.error);
@@ -48,25 +53,52 @@ export function ScriptEditor({
             {b.technique && <span className="text-xs text-muted-foreground">{b.technique}</span>}
             <span className="ml-auto text-xs text-muted-foreground">{b.spoken.split(/\s+/).filter(Boolean).length} mots</span>
           </div>
-          <Textarea value={b.spoken} onChange={(e) => update(i, "spoken", e.target.value)} rows={Math.min(14, Math.max(2, Math.ceil(b.spoken.length / 90)))} disabled={readOnly || pending} />
+          <label className="grid gap-1.5 text-sm">
+            <span className="text-muted-foreground">Texte parlé</span>
+            <Textarea value={b.spoken} onChange={(e) => update(i, "spoken", e.target.value)} rows={Math.min(14, Math.max(2, Math.ceil(b.spoken.length / 90)))} disabled={readOnly || pending} />
+          </label>
           <div className="mt-2 grid gap-2 md:grid-cols-2">
-            <Input value={b.visual} onChange={(e) => update(i, "visual", e.target.value)} placeholder="Visuel" disabled={readOnly || pending} />
-            <Input value={b.onScreen} onChange={(e) => update(i, "onScreen", e.target.value)} placeholder="Texte à l'écran" disabled={readOnly || pending} />
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-muted-foreground">Visuel</span>
+              <Input value={b.visual} onChange={(e) => update(i, "visual", e.target.value)} disabled={readOnly || pending} />
+            </label>
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-muted-foreground">Texte à l&apos;écran</span>
+              <Input value={b.onScreen} onChange={(e) => update(i, "onScreen", e.target.value)} disabled={readOnly || pending} />
+            </label>
           </div>
           {!readOnly && (
-            <div className="mt-2 flex gap-2">
-              <Input value={instr[b.id] ?? ""} onChange={(e) => setInstr((s) => ({ ...s, [b.id]: e.target.value }))} placeholder="Consigne pour régénérer ce bloc (optionnel)" className="h-8 text-xs" />
-              <Button size="sm" variant="secondary" disabled={pending || dirty} title={dirty ? "Enregistrez d'abord vos modifications" : ""} onClick={() => run(() => regenerate(b.id, instr[b.id] ?? ""))}>
-                Régénérer
+            <div className="mt-3 flex flex-wrap gap-2 border-t pt-3">
+              <Input aria-label={`Consigne pour régénérer le bloc « ${b.name} »`} value={instr[b.id] ?? ""} onChange={(e) => setInstr((s) => ({ ...s, [b.id]: e.target.value }))} placeholder="Consigne pour régénérer ce bloc (optionnel)" className="h-8 min-w-40 flex-1" />
+              <Button size="sm" variant="secondary" disabled={pending || dirty} title={dirty ? "Enregistrez d'abord vos modifications" : ""} onClick={() => {
+                setBusyBlock(b.id);
+                run(() => regenerate(b.id, instr[b.id] ?? ""));
+              }}>
+                {pending && busyBlock === b.id && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+                {pending && busyBlock === b.id ? "Régénération…" : "Régénérer"}
               </Button>
             </div>
           )}
         </div>
       ))}
-      {!readOnly && (
-        <Button disabled={!dirty || pending} onClick={() => run(() => save(blocks))}>
-          {pending ? "…" : "Enregistrer mes modifications"}
-        </Button>
+      {dirty && !readOnly && (
+        <SaveBar>
+          <Button
+            variant="outline"
+            className="text-foreground"
+            disabled={pending}
+            onClick={() => {
+              setBlocks(initial);
+              setDirty(false);
+            }}
+          >
+            Annuler
+          </Button>
+          <Button disabled={pending} aria-busy={pending} onClick={() => run(() => save(blocks))}>
+            {pending && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+            {pending ? "Enregistrement…" : "Enregistrer"}
+          </Button>
+        </SaveBar>
       )}
     </div>
   );
@@ -74,23 +106,28 @@ export function ScriptEditor({
 
 export function PrepNotes({ initial, save }: { initial: string; save: (notes: string) => Promise<ActionResult> }) {
   const [notes, setNotes] = useState(initial);
+  const [saved, setSaved] = useState(initial);
+  useUnsavedChanges(notes !== saved);
   const [pending, start] = useTransition();
   return (
     <div className="space-y-2">
-      <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={4} placeholder="Vos réponses aux questions, corrections des hypothèses, preuves réelles disponibles…" />
+      <Textarea aria-label="Vos réponses" disabled={pending} value={notes} onChange={(e) => setNotes(e.target.value)} rows={4} placeholder="Vos réponses aux questions, corrections des hypothèses, preuves réelles disponibles…" />
       <Button
         size="sm"
         variant="secondary"
-        disabled={pending}
+        disabled={pending || notes === saved}
+        aria-busy={pending}
         onClick={() =>
           start(async () => {
             const res = await save(notes);
-            if (res.ok) toast.success(res.message ?? "OK");
-            else toast.error(res.error);
+            if (res.ok) {
+              setSaved(notes);
+              toast.success(res.message ?? "Enregistré");
+            } else toast.error(res.error);
           })
         }
       >
-        Enregistrer les réponses
+        {pending ? "Enregistrement…" : "Enregistrer les réponses"}
       </Button>
     </div>
   );
@@ -101,29 +138,31 @@ export function TransformControls({ action }: { action: (mode: "shorten" | "adap
   const [format, setFormat] = useState<"short" | "long">("short");
   const [pending, start] = useTransition();
   const router = useRouter();
+  const { confirmLeave } = useUnsavedGuard();
+  const [mode, setMode] = useState<"shorten" | "adapt" | null>(null);
   const run = (mode: "shorten" | "adapt") =>
     start(async () => {
       const res = await action(mode, platform, format);
       if (res.ok) {
-        toast.success(res.message ?? "OK");
+        toast.success(res.message ?? "C'est fait");
         if (mode === "adapt" && res.data) router.push(`../content/${res.data}`);
         else router.refresh();
       } else toast.error(res.error);
     });
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <Button size="sm" variant="secondary" disabled={pending} onClick={() => run("shorten")}>Raccourcir</Button>
+      <Button size="sm" variant="secondary" disabled={pending} onClick={() => confirmLeave(() => { setMode("shorten"); run("shorten"); })}>{pending && mode === "shorten" ? "Raccourcissement…" : "Raccourcir"}</Button>
       <span className="text-muted-foreground">ou adapter pour</span>
-      <select value={platform} onChange={(e) => setPlatform(e.target.value)} className="rounded-md border bg-background px-2 py-1">
+      <NativeSelect size="sm" aria-label="Plateforme cible" value={platform} onChange={(e) => setPlatform(e.target.value)}>
         <option value="youtube">YouTube</option>
         <option value="instagram">Instagram</option>
         <option value="tiktok">TikTok</option>
-      </select>
-      <select value={format} onChange={(e) => setFormat(e.target.value as "short" | "long")} className="rounded-md border bg-background px-2 py-1">
+      </NativeSelect>
+      <NativeSelect size="sm" aria-label="Format cible" value={format} onChange={(e) => setFormat(e.target.value as "short" | "long")}>
         <option value="short">court</option>
         <option value="long">long</option>
-      </select>
-      <Button size="sm" variant="secondary" disabled={pending} onClick={() => run("adapt")}>{pending ? "…" : "Adapter"}</Button>
+      </NativeSelect>
+      <Button size="sm" variant="secondary" disabled={pending} onClick={() => confirmLeave(() => { setMode("adapt"); run("adapt"); })}>{pending && mode === "adapt" ? "Adaptation…" : "Adapter"}</Button>
     </div>
   );
 }

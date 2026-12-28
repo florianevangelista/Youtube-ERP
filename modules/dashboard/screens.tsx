@@ -4,13 +4,15 @@ import type { ModuleScreen } from "@/core/modules/types";
 import { brandAlerts, ownVideos, videoDetail } from "@/core/engine/queries";
 import { PLATFORM_LABELS, type Platform } from "@/core/platforms/types";
 import { PageHeader, EmptyState } from "@/components/app/page-header";
+import { Notice } from "@/components/app/notice";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { SeriesChart } from "@/components/app/charts";
 import { VideoTable } from "@/components/app/video-table";
 import { ActionButton } from "@/components/app/action-button";
 import { ScoreBadge } from "@/components/app/score-badge";
-import { fmtCompact, fmtDate, fmtDateTime, fmtDuration, fmtInt, fmtPct, fmtScore } from "@/lib/format";
+import { fmtCompact, fmtDate, fmtDay, fmtDecimal, fmtDateTime, fmtDuration, fmtInt, fmtPct, fmtScore } from "@/lib/format";
+import { formatLabel, platformLabel } from "@/lib/labels";
 import { resolveAlertAction } from "./actions";
 import Link from "next/link";
 import { daysAgoDate } from "@/lib/dates";
@@ -28,7 +30,7 @@ const BrandDashboard: ModuleScreen = async ({ brandId }) => {
   const days = [...new Set((daily ?? []).map((d) => d.day))].sort();
   const accountById = new Map((accounts ?? []).map((a) => [a.id, a]));
   const chart = days.map((day) => {
-    const row: Record<string, number | string | null> = { x: day.slice(5) };
+    const row: Record<string, number | string | null> = { x: fmtDay(day) };
     for (const d of (daily ?? []).filter((r) => r.day === day)) {
       const acc = accountById.get(d.platform_account_id);
       if (!acc) continue;
@@ -56,10 +58,10 @@ const BrandDashboard: ModuleScreen = async ({ brandId }) => {
             const followers = (a.source_channels as unknown as { follower_count: number | null } | null)?.follower_count;
             return (
               <Card key={a.id}>
-                <CardHeader className="pb-2">
+                <CardHeader>
                   <CardTitle className="flex items-center justify-between text-sm">
                     <span>{PLATFORM_LABELS[a.platform as Platform]} · {a.display_name ?? a.handle}</span>
-                    {a.status !== "active" && <Badge variant="destructive">{a.status === "expired" ? "à reconnecter" : a.status}</Badge>}
+                    {a.status !== "active" && <Badge variant="destructive">{a.status === "expired" ? "à reconnecter" : "erreur"}</Badge>}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="grid grid-cols-3 gap-2 text-sm">
@@ -94,10 +96,10 @@ const BrandDashboard: ModuleScreen = async ({ brandId }) => {
                 <div key={al.id} className="rounded-md border p-2 text-sm">
                   <div className="font-medium">{al.title}</div>
                   {al.body && <div className="text-xs text-muted-foreground">{al.body}</div>}
-                  <div className="mt-1 flex items-center gap-2 text-xs">
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                     <span className="text-muted-foreground">{fmtDate(al.created_at)}</span>
-                    {typeof videoId === "string" && <Link className="underline" href={`/b/${brandId}/m/dashboard/video/${videoId}`}>voir</Link>}
-                    <ActionButton size="sm" variant="ghost" className="ml-auto h-6" action={resolveAlertAction.bind(null, brandId, al.id)}>OK</ActionButton>
+                    {typeof videoId === "string" && <Link className="underline" href={`/b/${brandId}/m/dashboard/video/${videoId}`}>Voir la vidéo</Link>}
+                    <ActionButton size="sm" variant="ghost" className="ml-auto" action={resolveAlertAction.bind(null, brandId, al.id)}>Marquer comme traitée</ActionButton>
                   </div>
                 </div>
               );
@@ -121,10 +123,10 @@ const VideoScreen: ModuleScreen = async ({ brandId, path }) => {
     <div className="space-y-6">
       <PageHeader
         title={video.title || "(sans titre)"}
-        description={<>{video.channelName} · {video.platform} · {video.format} · publiée le {fmtDate(video.publishedAt)} {video.permalink && <a className="underline" href={video.permalink} target="_blank" rel="noreferrer">ouvrir</a>}</>}
+        description={<>{video.channelName} · {platformLabel(video.platform)} · {formatLabel(video.format)} · publiée le {fmtDate(video.publishedAt)} {video.permalink && <a className="underline" href={video.permalink} target="_blank" rel="noreferrer">ouvrir</a>}</>}
       />
       {video.viewEra === "pre_2026_08_24" && (
-        <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">Vidéo publiée avant le 24 août 2026 : ses vues suivent l&apos;ancienne définition. Elle n&apos;est jamais comparée aux vidéos publiées après ; ses scores sont approximatifs.</p>
+        <Notice variant="warning">Vidéo publiée avant le 24 août 2026 : ses vues suivent l&apos;ancienne définition. Elle n&apos;est jamais comparée aux vidéos publiées après ; ses scores sont approximatifs.</Notice>
       )}
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -161,7 +163,7 @@ const VideoScreen: ModuleScreen = async ({ brandId, path }) => {
             <Metric label="Impressions" value={fmtInt(lifetime.impressions)} />
             <Metric label="Taux de clic" value={fmtPct(lifetime.impressions_ctr != null ? Number(lifetime.impressions_ctr) : null)} />
             <Metric label="Durée moyenne" value={fmtDuration(lifetime.avg_view_duration_s != null ? Number(lifetime.avg_view_duration_s) : lifetime.avg_watch_time_s != null ? Number(lifetime.avg_watch_time_s) : null)} />
-            <Metric label="% regardé" value={lifetime.avg_view_pct != null ? `${Number(lifetime.avg_view_pct).toFixed(1)} %` : "—"} />
+            <Metric label="% regardé" value={lifetime.avg_view_pct != null ? `${fmtDecimal(Number(lifetime.avg_view_pct))} %` : "—"} />
             <Metric label="Portée" value={fmtInt(lifetime.reach)} />
             <Metric label="Partages" value={fmtInt(lifetime.shares)} />
             <Metric label="Enregistrements" value={fmtInt(lifetime.saves)} />

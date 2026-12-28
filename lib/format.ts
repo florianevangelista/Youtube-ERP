@@ -16,6 +16,17 @@ export function fmtScore(n: number | null | undefined): string {
   return `${n >= 10 ? Math.round(n) : n.toFixed(1).replace(".", ",")}×`;
 }
 
+/** Decimal number with a French comma. */
+export function fmtDecimal(n: number | null | undefined, digits = 1): string {
+  if (n == null || !Number.isFinite(n)) return "—";
+  return n.toFixed(digits).replace(".", ",");
+}
+
+/** Calendar day (YYYY-MM-DD) as a short axis label: "1 déc.". */
+export function fmtDay(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+}
+
 export function fmtPct(ratio: number | null | undefined, digits = 1): string {
   if (ratio == null || !Number.isFinite(ratio)) return "—";
   return `${(ratio * 100).toFixed(digits).replace(".", ",")} %`;

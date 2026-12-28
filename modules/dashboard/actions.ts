@@ -3,7 +3,7 @@
 import { requireBrandAccess } from "@/core/auth/session";
 import { createAdminClient } from "@/core/db/admin";
 import { linkPublication } from "@/core/contents/service";
-import { safeAction, type ActionResult } from "@/lib/action";
+import { FieldError, safeAction, type ActionResult } from "@/lib/action";
 
 export async function resolveAlertAction(brandId: string, alertId: string): Promise<ActionResult> {
   return safeAction(async () => {
@@ -16,7 +16,7 @@ export async function linkPublicationAction(brandId: string, contentId: string, 
   return safeAction(async () => {
     await requireBrandAccess(brandId, "editor");
     const videoId = String(formData.get("videoId") ?? "");
-    if (!videoId) throw new Error("Choisissez une vidéo.");
+    if (!videoId) throw new FieldError("videoId", "Choisissez une vidéo.");
     await linkPublication(brandId, contentId, videoId, formData.get("trial") === "on");
   }, "Publication reliée au contenu.");
 }

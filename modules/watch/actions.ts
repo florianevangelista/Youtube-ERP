@@ -10,7 +10,7 @@ import { platformKnowledgeFor } from "@/core/brand-context/platform-knowledge";
 import { runPrompt } from "@/core/llm/run-prompt";
 import { createContent } from "@/core/contents/service";
 import { searchChannels } from "@/platforms/youtube/adapter";
-import { safeAction, type ActionResult } from "@/lib/action";
+import { FieldError, safeAction, type ActionResult } from "@/lib/action";
 import type { Platform } from "@/core/platforms/types";
 
 export async function addSourceAction(brandId: string, formData: FormData): Promise<ActionResult> {
@@ -18,7 +18,7 @@ export async function addSourceAction(brandId: string, formData: FormData): Prom
     await requireBrandAccess(brandId, "editor");
     const platform = String(formData.get("platform") ?? "youtube") as Platform;
     const input = String(formData.get("input") ?? "").trim();
-    if (!input) throw new Error("Indiquez une URL ou un @nom.");
+    if (!input) throw new FieldError("input", "Indiquez une URL ou un @nom.");
     await addTrackedSource(brandId, platform, input);
   }, "Compte ajouté. La collecte démarre (une seule fois par chaîne, même si plusieurs marques la suivent).");
 }

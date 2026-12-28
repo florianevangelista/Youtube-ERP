@@ -7,7 +7,7 @@ import { brandSettingsSchema, parseBrandSettings } from "@/core/brands/settings"
 import { createAdminClient } from "@/core/db/admin";
 import { asJson } from "@/core/db/helpers";
 import { enqueueJob } from "@/core/jobs/queue";
-import { safeAction, type ActionResult } from "@/lib/action";
+import { FieldError, safeAction, type ActionResult } from "@/lib/action";
 
 export async function saveGeneralAction(brandId: string, formData: FormData): Promise<ActionResult> {
   return safeAction(async () => {
@@ -51,7 +51,11 @@ export async function saveSettingsAction(brandId: string, formData: FormData): P
       },
     };
     const r = brandSettingsSchema.safeParse({ ...current, ...candidate });
-    if (!r.success) throw new Error(`Valeur invalide : ${r.error.issues[0]?.path.join(".")} (${r.error.issues[0]?.message})`);
+    if (!r.success) {
+      const issue = r.error.issues[0]!;
+      const hint = issue.code === "too_small" ? `Minimum : ${issue.minimum}.` : issue.code === "too_big" ? `Maximum : ${issue.maximum}.` : "Entrez un nombre valide.";
+      throw new FieldError(String(issue.path.at(-1)), hint);
+    };
     const { error } = await createAdminClient().from("brands").update({ settings: asJson(r.data) }).eq("id", brandId);
     if (error) throw new Error(error.message);
     invalidateBrandContext(brandId);
@@ -84,7 +88,7 @@ export async function disconnectAccountAction(brandId: string, accountId: string
 export async function deleteBrandAction(brandId: string, formData: FormData): Promise<ActionResult> {
   return safeAction(async () => {
     const { brand } = await requireBrandAccess(brandId, "owner");
-    if (String(formData.get("confirm") ?? "").trim() !== brand.name) throw new Error("Saisissez exactement le nom de la marque pour confirmer.");
+    if (String(formData.get("confirm") ?? "").trim() !== brand.name) throw new FieldError("confirm", "Saisissez exactement le nom de la marque pour confirmer.");
     const admin = createAdminClient();
     for (const folder of [brandId, `${brandId}/files`, `${brandId}/thumbnails`]) {
       // remove() empties the listing, so keep listing the first page until it is empty.

@@ -6,7 +6,7 @@ import { createAdminClient } from "@/core/db/admin";
 import { asJson } from "@/core/db/helpers";
 import { invalidateBrandContext } from "@/core/brand-context";
 import { concludeExperiment, decideRuleReview, recordAbTest, setRuleStatus } from "@/core/learning/service";
-import { safeAction, type ActionResult } from "@/lib/action";
+import { FieldError, safeAction, type ActionResult } from "@/lib/action";
 
 const SCOPES = ["topic", "title", "thumbnail", "hook", "script", "visual", "cadence"] as const;
 const opt = (v: FormDataEntryValue | null) => {
@@ -56,14 +56,14 @@ export async function recordAbTestAction(brandId: string, formData: FormData): P
         const text = String(formData.get(`variant${label}`) ?? "").trim();
         const shareRaw = String(formData.get(`share${label}`) ?? "").trim().replace(",", ".");
         const share = shareRaw ? Number(shareRaw) / 100 : null;
-        if (share != null && (!Number.isFinite(share) || share < 0 || share > 1)) throw new Error(`Part de temps de visionnage invalide pour ${label}`);
+        if (share != null && (!Number.isFinite(share) || share < 0 || share > 1)) throw new FieldError(`share${label}`, "Entrez un pourcentage entre 0 et 100.");
         return { label, text, watchTimeShare: share };
       })
       .filter((v) => v.text);
-    if (variants.length < 2) throw new Error("Saisissez au moins deux variantes.");
+    if (variants.length < 2) throw new FieldError(variants.some((v) => v.label === "A") ? "variantB" : "variantA", "Saisissez au moins deux variantes.");
     const outcome = z.enum(["winner", "preferred", "same", "inconclusive"]).parse(formData.get("outcome"));
     const winner = opt(formData.get("winner"));
-    if ((outcome === "winner" || outcome === "preferred") && !variants.some((v) => v.label === winner)) throw new Error("Indiquez la variante gagnante.");
+    if ((outcome === "winner" || outcome === "preferred") && !variants.some((v) => v.label === winner)) throw new FieldError("winner", "Indiquez la variante gagnante.");
     await recordAbTest(brandId, {
       kind: z.enum(["title", "thumbnail", "combo"]).parse(formData.get("kind")),
       contentItemId: opt(formData.get("contentId")),

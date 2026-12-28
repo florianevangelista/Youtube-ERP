@@ -14,6 +14,8 @@ import {
 } from "recharts";
 
 const COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
+/** Line styles, so series differ by more than their colour. */
+const DASHES = [undefined, "6 3", "2 3", "8 3 2 3", "1 4"];
 const nf = new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 });
 
 /** Multi-series line chart (series keys other than `x`). */
@@ -23,12 +25,12 @@ export function SeriesChart({ data, series, height = 260, xLabel }: { data: Reco
     <ResponsiveContainer width="100%" height={height}>
       <LineChart data={data} margin={{ top: 8, right: 16, bottom: 8, left: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-        <XAxis dataKey="x" fontSize={11} tickLine={false} label={xLabel ? { value: xLabel, position: "insideBottom", offset: -4, fontSize: 11 } : undefined} />
+        <XAxis dataKey="x" fontSize={11} tickLine={false} minTickGap={24} label={xLabel ? { value: xLabel, position: "insideBottom", offset: -4, fontSize: 11 } : undefined} />
         <YAxis fontSize={11} tickLine={false} tickFormatter={(v: number) => nf.format(v)} width={48} />
         <Tooltip formatter={(v) => (typeof v === "number" ? new Intl.NumberFormat("fr-FR").format(v) : String(v))} />
         {series.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} />}
         {series.map((s, i) => (
-          <Line key={s.key} type="monotone" dataKey={s.key} name={s.label} stroke={COLORS[i % COLORS.length]} dot={false} strokeWidth={2} connectNulls />
+          <Line key={s.key} type="monotone" dataKey={s.key} name={s.label} stroke={COLORS[i % COLORS.length]} strokeDasharray={DASHES[i % DASHES.length]} dot={false} strokeWidth={2} connectNulls />
         ))}
       </LineChart>
     </ResponsiveContainer>
@@ -64,10 +66,10 @@ export function RetentionChart({
         ))}
         <XAxis dataKey="x" fontSize={11} tickFormatter={(v: number) => `${v}%`} />
         <YAxis fontSize={11} unit="%" width={44} />
-        <Tooltip />
+        <Tooltip formatter={(v) => (typeof v === "number" ? new Intl.NumberFormat("fr-FR").format(v) : String(v))} labelFormatter={(x) => `À ${x} % de la vidéo`} />
         <Line type="monotone" dataKey="retention" name="Rétention (%)" stroke="var(--chart-1)" dot={false} strokeWidth={2} />
         {events.map((e) => (
-          <ReferenceDot key={`${e.kind}${e.index}`} x={e.index} y={data[e.index]?.retention ?? 0} r={4} fill={e.kind === "drop" ? "#dc2626" : "#16a34a"} stroke="none" />
+          <ReferenceDot key={`${e.kind}${e.index}`} x={e.index} y={data[e.index]?.retention ?? 0} r={4} fill={e.kind === "drop" ? "var(--danger)" : "var(--success)"} stroke="none" />
         ))}
       </LineChart>
     </ResponsiveContainer>

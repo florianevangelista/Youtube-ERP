@@ -1,15 +1,16 @@
 "use client";
 
-import { useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { useState } from "react";
+import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { ActionResult } from "@/lib/action";
+import { ConfirmDialog, type Confirm } from "./confirm-dialog";
+import { useUnsavedGuard } from "./unsaved-guard";
+import { useServerAction, type ServerAction } from "./use-server-action";
 
 type Props = {
-  action: () => Promise<ActionResult<unknown>>;
+  action: ServerAction;
   children: React.ReactNode;
-  confirm?: string;
+  confirm?: Confirm;
   pendingLabel?: string;
   variant?: React.ComponentProps<typeof Button>["variant"];
   size?: React.ComponentProps<typeof Button>["size"];
@@ -20,33 +21,27 @@ type Props = {
   redirectTo?: string;
 };
 
-/** Button bound to a server action: pending state, toast, refresh. */
+/** Button bound to a server action: confirmation, pending state, toast, refresh. */
 export function ActionButton({ action, children, confirm, pendingLabel, variant, size, className, disabled, onDone, redirectTo }: Props) {
-  const [pending, start] = useTransition();
-  const router = useRouter();
+  const { pending, run } = useServerAction();
+  const { confirmLeave } = useUnsavedGuard();
+  const [asking, setAsking] = useState(false);
+  const execute = () => run(action, { onDone, redirectTo });
   return (
-    <Button
-      type="button"
-      variant={variant}
-      size={size}
-      className={className}
-      disabled={disabled || pending}
-      onClick={() => {
-        if (confirm && !window.confirm(confirm)) return;
-        start(async () => {
-          const res = await action();
-          if (res.ok) {
-            if (res.message) toast.success(res.message);
-            onDone?.(res.data);
-            if (redirectTo) router.push(redirectTo);
-            else router.refresh();
-          } else {
-            toast.error(res.error);
-          }
-        });
-      }}
-    >
-      {pending ? (pendingLabel ?? "…") : children}
-    </Button>
+    <>
+      <Button
+        type="button"
+        variant={variant}
+        size={size}
+        className={className}
+        disabled={disabled || pending}
+        aria-busy={pending}
+        onClick={() => (confirm ? setAsking(true) : confirmLeave(execute))}
+      >
+        {pending && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+        {pending ? (pendingLabel ?? children) : children}
+      </Button>
+      {confirm && <ConfirmDialog {...confirm} open={asking} onOpenChange={setAsking} onConfirm={execute} />}
+    </>
   );
 }

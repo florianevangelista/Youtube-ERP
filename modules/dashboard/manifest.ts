@@ -4,7 +4,7 @@ const manifest: ModuleManifest = {
   id: "dashboard",
   name: "Tableau de bord",
   description: "Performance des comptes, vidéos de la marque et alertes ; analyse après publication.",
-  menu: { label: "Tableau de bord", icon: "LayoutDashboard", order: 10 },
+  menu: { label: "Tableau de bord", icon: "LayoutDashboard", order: 10, mobile: "Tableau" },
   contextNeeds: ["brand", "accounts"],
   prompts: [],
   enabled: true,

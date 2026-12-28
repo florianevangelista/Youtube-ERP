@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { listMyBrands } from "@/core/auth/session";
 import { createAdminClient } from "@/core/db/admin";
@@ -18,8 +19,10 @@ export const dynamic = "force-dynamic";
 function Delta({ cur, prev }: { cur: number | null; prev: number | null }) {
   const c = change(cur, prev);
   if (c == null) return <span className="text-xs text-muted-foreground">—</span>;
-  return <span className={`text-xs ${c >= 0 ? "text-emerald-700" : "text-red-700"}`}>{c >= 0 ? "+" : ""}{fmtPct(c, 0)}</span>;
+  return <span className={`text-xs ${c >= 0 ? "text-success" : "text-danger"}`}>{c >= 0 ? "+" : ""}{fmtPct(c, 0)}</span>;
 }
+
+export const metadata: Metadata = { title: "Vue d'ensemble" };
 
 export default async function OverviewPage() {
   const brands = await listMyBrands();
@@ -48,17 +51,17 @@ export default async function OverviewPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         {overviews.map(({ brand, o }) => (
           <Card key={brand.id}>
-            <CardHeader className="pb-2">
+            <CardHeader>
               <CardTitle className="flex items-center justify-between text-base">
                 <Link href={`/b/${brand.id}`} className="hover:underline">{brand.name}</Link>
                 {o.expired > 0 && <Badge variant="destructive">{o.expired} compte(s) à reconnecter</Badge>}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
-              {o.perPlatform.length === 0 && <p className="text-muted-foreground">Aucun compte connecté. <Link className="underline" href={`/b/${brand.id}/settings`}>Connecter</Link></p>}
+              {o.perPlatform.length === 0 && <p className="text-muted-foreground">Aucun compte connecté. <Link className="underline" href={`/b/${brand.id}/settings`}>Connecter un compte</Link></p>}
               {o.perPlatform.map((p) => (
-                <div key={p.platform} className="grid grid-cols-4 items-end gap-2">
-                  <div className="font-medium">{PLATFORM_LABELS[p.platform as Platform] ?? p.platform}</div>
+                <div key={p.platform} className="grid grid-cols-3 gap-2 md:grid-cols-[minmax(0,0.8fr)_repeat(3,minmax(0,1fr))]">
+                  <div className="col-span-3 font-medium md:col-span-1">{PLATFORM_LABELS[p.platform as Platform] ?? p.platform}</div>
                   <div>
                     <div className="font-semibold">{fmtCompact(p.current.views)}</div>
                     <div className="text-xs text-muted-foreground">{p.usesEngagedViews ? "vues engagées" : "vues"} <Delta cur={p.current.views} prev={p.previous.views} /></div>
@@ -108,7 +111,7 @@ export default async function OverviewPage() {
             {quotas.map((q) => (
               <div key={q.key}>
                 <div className="flex justify-between text-xs"><span>{QUOTA_LABELS[q.key]}</span><span>{fmtInt(q.units)} / {fmtInt(q.limit)}</span></div>
-                <Progress value={Math.min(100, q.ratio * 100)} className={q.ratio >= 0.8 ? "[&>div]:bg-red-600" : ""} />
+                <Progress aria-label={`Quota ${QUOTA_LABELS[q.key]}`} value={Math.min(100, q.ratio * 100)} className={q.ratio >= 0.8 ? "[&>div]:bg-destructive" : ""} />
               </div>
             ))}
           </CardContent>

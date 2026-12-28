@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { requireBrandAccess } from "@/core/auth/session";
 import { createAdminClient } from "@/core/db/admin";
@@ -5,15 +6,18 @@ import { listContents } from "@/core/contents/service";
 import { formatEffect } from "@/core/analytics/blending";
 import { PLATFORM_LABELS, type Platform } from "@/core/platforms/types";
 import { ActionButton } from "@/components/app/action-button";
-import { ActionForm } from "@/components/app/action-form";
+import { ActionForm, Field, SubmitButton } from "@/components/app/action-form";
+import { CheckboxField } from "@/components/app/checkbox-field";
+import { ChipLink } from "@/components/app/link-tabs";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fmtDate, fmtPct } from "@/lib/format";
+import { confidenceLabel, formatLabel, platformLabel } from "@/lib/labels";
 import { StatusSelect } from "../studio/status-select";
 import {
   addRuleAction,
@@ -30,7 +34,8 @@ const RULE_STATUS: [string, string][] = [["hypothesis", "Hypothèse"], ["confirm
 const SOURCE_LABELS: Record<string, string> = { niche: "niche", own: "marque", retention: "rétention", ab_test: "A/B test", trial_reel: "Trial Reel", experiment: "expérience", edit: "modifications", manual: "manuelle" };
 const OUTCOME: Record<string, string> = { winner: "gagnant", preferred: "préféré", same: "identique", inconclusive: "non concluant" };
 const EXP_STATUS: Record<string, string> = { planned: "planifiée", running: "en cours", done: "terminée", cancelled: "annulée" };
-const select = "h-9 rounded-md border bg-background px-2 text-sm";
+
+export const metadata: Metadata = { title: "Apprentissage" };
 
 export default async function LearningPage({ params, searchParams }: { params: Promise<{ brandId: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { brandId } = await params;
@@ -66,13 +71,13 @@ export default async function LearningPage({ params, searchParams }: { params: P
       <PageHeader title="Apprentissage" description="Règles apprises (niche, marque, tests), propositions de révision, A/B tests et expériences. Une hypothèse ne devient confirmée qu'avec des preuves." />
 
       {(reviews ?? []).length > 0 && (
-        <Card className="border-amber-300">
+        <Card className="border-warning/40">
           <CardHeader><CardTitle className="text-base">Propositions de révision à valider</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">
             {(reviews ?? []).map((r) => {
               const rule = r.learned_rules as unknown as { statement: string; status: string } | null;
               return (
-                <div key={r.id} className="flex items-start justify-between gap-3 rounded border p-2">
+                <div key={r.id} className="flex flex-wrap items-start justify-between gap-3 rounded border p-2">
                   <div>
                     <p className="font-medium">{rule?.statement}</p>
                     <p className="text-xs text-muted-foreground">{RULE_STATUS.find(([k]) => k === rule?.status)?.[1]} → {RULE_STATUS.find(([k]) => k === r.proposed_status)?.[1]} : {r.reason}</p>
@@ -94,21 +99,22 @@ export default async function LearningPage({ params, searchParams }: { params: P
           <CardDescription>Effets en écart relatif entre vidéos fortes et faibles. L&apos;effet combiné pondère la niche et la marque selon le nombre de vidéos de la marque.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="flex flex-wrap gap-1 text-xs">
-            <Link href={filterHref({ scope: null })} className={`rounded border px-2 py-0.5 ${!scope ? "bg-muted" : ""}`}>Toutes</Link>
+          <div role="group" aria-label="Filtrer par portée" className="flex flex-wrap gap-2">
+            <ChipLink href={filterHref({ scope: null })} active={!scope}>Toutes</ChipLink>
             {Object.entries(SCOPE_LABELS).map(([k, v]) => (
-              <Link key={k} href={filterHref({ scope: k })} className={`rounded border px-2 py-0.5 ${scope === k ? "bg-muted" : ""}`}>{v}</Link>
+              <ChipLink key={k} href={filterHref({ scope: k })} active={scope === k}>{v}</ChipLink>
             ))}
-            <span className="mx-2" />
-            <Link href={filterHref({ status: null })} className={`rounded border px-2 py-0.5 ${!status ? "bg-muted" : ""}`}>Tous statuts</Link>
+          </div>
+          <div role="group" aria-label="Filtrer par statut" className="flex flex-wrap gap-2">
+            <ChipLink href={filterHref({ status: null })} active={!status}>Tous statuts</ChipLink>
             {RULE_STATUS.map(([k, v]) => (
-              <Link key={k} href={filterHref({ status: k })} className={`rounded border px-2 py-0.5 ${status === k ? "bg-muted" : ""}`}>{v}</Link>
+              <ChipLink key={k} href={filterHref({ status: k })} active={status === k}>{v}</ChipLink>
             ))}
           </div>
           {(rules ?? []).length === 0 ? (
             <p className="text-sm text-muted-foreground">Aucune règle. Elles apparaissent avec le calcul hebdomadaire des traits, les A/B tests et les expériences.</p>
           ) : (
-            <Table>
+            <Table className="table-stack">
               <TableHeader>
                 <TableRow>
                   <TableHead>Énoncé</TableHead>
@@ -123,33 +129,33 @@ export default async function LearningPage({ params, searchParams }: { params: P
               <TableBody>
                 {(rules ?? []).map((r) => (
                   <TableRow key={r.id}>
-                    <TableCell className="max-w-md whitespace-normal">{r.statement}{(r.platform || r.format) && <span className="ml-1 text-xs text-muted-foreground">({[r.platform, r.format].filter(Boolean).join(", ")})</span>}</TableCell>
-                    <TableCell>{SCOPE_LABELS[r.scope] ?? r.scope}</TableCell>
-                    <TableCell className="text-xs">{r.niche_effect != null ? `${formatEffect(r.niche_effect)} · ${r.niche_n} vidéos, ${r.niche_channels} chaînes` : "—"}</TableCell>
-                    <TableCell className="text-xs">{r.own_n > 0 ? `${formatEffect(r.own_effect)} · ${r.own_n} vidéos` : "—"}</TableCell>
-                    <TableCell className="text-xs">{formatEffect(r.blended_effect)} <Badge variant="outline" className="ml-1">{r.confidence}</Badge></TableCell>
-                    <TableCell className="text-xs">{SOURCE_LABELS[r.source] ?? r.source}</TableCell>
-                    <TableCell><StatusSelect value={r.status} options={RULE_STATUS} move={setRuleStatusAction.bind(null, brandId, r.id)} /></TableCell>
+                    <TableCell className="max-w-md whitespace-normal">{r.statement}{(r.platform || r.format) && <span className="ml-1 text-xs text-muted-foreground">({[r.platform && platformLabel(r.platform), r.format && formatLabel(r.format).toLowerCase()].filter(Boolean).join(", ")})</span>}</TableCell>
+                    <TableCell data-label="Portée">{SCOPE_LABELS[r.scope] ?? r.scope}</TableCell>
+                    <TableCell data-label="Niche" className="text-xs">{r.niche_effect != null ? `${formatEffect(r.niche_effect)} · ${r.niche_n} vidéos, ${r.niche_channels} chaînes` : "—"}</TableCell>
+                    <TableCell data-label="Marque" className="text-xs">{r.own_n > 0 ? `${formatEffect(r.own_effect)} · ${r.own_n} vidéos` : "—"}</TableCell>
+                    <TableCell data-label="Combiné" className="text-xs">{formatEffect(r.blended_effect)} <Badge variant="outline" className="ml-1">confiance {confidenceLabel(r.confidence)}</Badge></TableCell>
+                    <TableCell data-label="Source" className="text-xs">{SOURCE_LABELS[r.source] ?? r.source}</TableCell>
+                    <TableCell data-label="Statut"><StatusSelect label={`Statut de la règle : ${r.statement}`} value={r.status} options={RULE_STATUS} move={setRuleStatusAction.bind(null, brandId, r.id)} /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           )}
-          <ActionForm action={addRuleAction.bind(null, brandId)} resetOnSuccess className="flex flex-wrap gap-2 border-t pt-3">
-            <select name="scope" className={select} aria-label="Portée">
+          <ActionForm action={addRuleAction.bind(null, brandId)} resetOnSuccess className="flex flex-wrap items-end gap-3 border-t pt-4">
+            <Field label="Portée" name="scope"><NativeSelect name="scope" className="w-full">
               {Object.entries(SCOPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-            <select name="platform" className={select} aria-label="Plateforme">
+            </NativeSelect></Field>
+            <Field label="Plateforme" name="platform"><NativeSelect name="platform" className="w-full">
               <option value="">Toutes plateformes</option>
               {Object.entries(PLATFORM_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-            <select name="format" className={select} aria-label="Format">
+            </NativeSelect></Field>
+            <Field label="Format" name="format"><NativeSelect name="format" className="w-full">
               <option value="">Tous formats</option>
               <option value="long">Long</option>
               <option value="short">Court</option>
-            </select>
-            <Input name="statement" placeholder="Nouvelle règle (hypothèse), ex. « Changer de visuel avant 8 s en format court »" className="min-w-80 flex-1" required />
-            <Button type="submit" variant="outline">Ajouter</Button>
+            </NativeSelect></Field>
+            <Field label="Nouvelle règle (hypothèse)" name="statement" className="min-w-64 flex-1"><Input name="statement" placeholder="Ex. « Changer de visuel avant 8 s en format court »" required /></Field>
+            <SubmitButton variant="outline" pendingLabel="Ajout…">Ajouter</SubmitButton>
           </ActionForm>
         </CardContent>
       </Card>
@@ -161,44 +167,44 @@ export default async function LearningPage({ params, searchParams }: { params: P
         </CardHeader>
         <CardContent className="space-y-4">
           <ActionForm action={recordAbTestAction.bind(null, brandId)} resetOnSuccess className="grid gap-3 rounded-md border p-3 md:grid-cols-2">
-            <div className="flex flex-wrap gap-2 md:col-span-2">
-              <select name="source" className={select} aria-label="Source"><option value="ab_test">A/B test YouTube</option><option value="trial_reel">Trial Reel Instagram</option></select>
-              <select name="kind" className={select} aria-label="Objet"><option value="title">Titre</option><option value="thumbnail">Miniature</option><option value="combo">Titre + miniature</option></select>
-              <select name="contentId" className={select} aria-label="Contenu">
-                <option value="">Contenu (facultatif)</option>
+            <div className="grid gap-3 sm:grid-cols-3 md:col-span-2">
+              <Field label="Source" name="source"><NativeSelect name="source" className="w-full"><option value="ab_test">A/B test YouTube</option><option value="trial_reel">Trial Reel Instagram</option></NativeSelect></Field>
+              <Field label="Objet" name="kind"><NativeSelect name="kind" className="w-full"><option value="title">Titre</option><option value="thumbnail">Miniature</option><option value="combo">Titre + miniature</option></NativeSelect></Field>
+              <Field label="Contenu (facultatif)" name="contentId"><NativeSelect name="contentId" className="w-full">
+                <option value="">Aucun</option>
                 {contents.map((c) => <option key={c.id} value={c.id}>{c.working_title}</option>)}
-              </select>
+              </NativeSelect></Field>
             </div>
             {["A", "B", "C"].map((l) => (
-              <div key={l} className="flex gap-2 md:col-span-2">
-                <Input name={`variant${l}`} placeholder={`Variante ${l}${l === "C" ? " (facultative)" : ""}`} className="flex-1" />
-                <Input name={`share${l}`} placeholder="% temps de vis." className="w-36" inputMode="decimal" />
+              <div key={l} className="grid grid-cols-[1fr_7rem] items-end gap-3 md:col-span-2 md:grid-cols-[1fr_12rem]">
+                <Field label={`Variante ${l}${l === "C" ? " (facultative)" : ""}`} name={`variant${l}`}><Input name={`variant${l}`} /></Field>
+                <Field label={`% visionnage ${l}`} name={`share${l}`}><Input name={`share${l}`} inputMode="decimal" /></Field>
               </div>
             ))}
-            <div className="flex flex-wrap gap-2 md:col-span-2">
-              <select name="outcome" className={select} aria-label="Résultat">
+            <div className="grid gap-3 sm:grid-cols-2 md:col-span-2">
+              <Field label="Résultat" name="outcome"><NativeSelect name="outcome" className="w-full">
                 {Object.entries(OUTCOME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-              <select name="winner" className={select} aria-label="Gagnant"><option value="">Gagnant…</option><option value="A">A</option><option value="B">B</option><option value="C">C</option></select>
+              </NativeSelect></Field>
+              <Field label="Gagnant" name="winner"><NativeSelect name="winner" className="w-full"><option value="">Aucun</option><option value="A">A</option><option value="B">B</option><option value="C">C</option></NativeSelect></Field>
             </div>
             {testRules.length > 0 && (
               <details className="text-sm md:col-span-2">
                 <summary className="cursor-pointer text-muted-foreground">Règles concernées (le gagnant confirme ou contredit)</summary>
                 <div className="mt-2 grid max-h-48 gap-1 overflow-y-auto">
                   {testRules.map((r) => (
-                    <div key={r.id} className="flex items-center gap-3 text-xs">
-                      <label className="flex items-center gap-1"><input type="checkbox" name="supports" value={r.id} /> soutient</label>
-                      <label className="flex items-center gap-1"><input type="checkbox" name="contradicts" value={r.id} /> contredit</label>
+                    <div key={r.id} className="flex flex-wrap items-center gap-x-3 text-xs">
+                      <CheckboxField name="supports" value={r.id}>soutient</CheckboxField>
+                      <CheckboxField name="contradicts" value={r.id}>contredit</CheckboxField>
                       <span>{r.statement}</span>
                     </div>
                   ))}
                 </div>
               </details>
             )}
-            <div className="md:col-span-2"><Button type="submit">Enregistrer le résultat</Button></div>
+            <div className="md:col-span-2"><SubmitButton pendingLabel="Enregistrement…">Enregistrer le résultat</SubmitButton></div>
           </ActionForm>
           {(tests ?? []).length > 0 && (
-            <Table>
+            <Table className="table-stack">
               <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Contenu</TableHead><TableHead>Variantes</TableHead><TableHead>Résultat</TableHead></TableRow></TableHeader>
               <TableBody>
                 {(tests ?? []).map((t) => {
@@ -206,13 +212,13 @@ export default async function LearningPage({ params, searchParams }: { params: P
                   return (
                     <TableRow key={t.id}>
                       <TableCell className="text-xs">{fmtDate(t.recorded_at)}</TableCell>
-                      <TableCell className="text-xs">{t.content_item_id ? <Link className="underline" href={`/b/${brandId}/content/${t.content_item_id}`}>{contentTitle.get(t.content_item_id) ?? "contenu"}</Link> : "—"}</TableCell>
+                      <TableCell data-label="Contenu" className="text-xs">{t.content_item_id ? <Link className="underline" href={`/b/${brandId}/content/${t.content_item_id}`}>{contentTitle.get(t.content_item_id) ?? "contenu"}</Link> : "—"}</TableCell>
                       <TableCell className="text-xs">
                         {variants.map((v) => (
                           <div key={v.label} className={t.winner === v.label ? "font-semibold" : ""}>{v.label} : {v.text}{v.watchTimeShare != null ? ` (${fmtPct(v.watchTimeShare, 1)})` : ""}</div>
                         ))}
                       </TableCell>
-                      <TableCell className="text-xs">{OUTCOME[t.outcome ?? ""] ?? "—"}{t.winner ? ` : ${t.winner}` : ""}</TableCell>
+                      <TableCell data-label="Résultat" className="text-xs">{OUTCOME[t.outcome ?? ""] ?? "—"}{t.winner ? ` : ${t.winner}` : ""}</TableCell>
                     </TableRow>
                   );
                 })}
@@ -228,21 +234,24 @@ export default async function LearningPage({ params, searchParams }: { params: P
           <CardDescription>Une variable à la fois, avec un critère de réussite fixé à l&apos;avance (TikTok, Shorts : variantes publiées à des dates différentes).</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <ActionForm action={createExperimentAction.bind(null, brandId)} resetOnSuccess className="grid gap-2 rounded-md border p-3 md:grid-cols-2">
-            <Input name="hypothesis" placeholder="Hypothèse" required className="md:col-span-2" />
-            <Input name="variable" placeholder="Variable testée (ex. type d'accroche)" required />
-            <select name="platform" className={select} aria-label="Plateforme">
-              <option value="">Plateforme</option>
+          <ActionForm action={createExperimentAction.bind(null, brandId)} resetOnSuccess className="grid gap-3 rounded-md border p-3 md:grid-cols-2">
+            <Field label="Hypothèse" name="hypothesis" className="md:col-span-2"><Input name="hypothesis" required /></Field>
+            <Field label="Variable testée" name="variable"><Input name="variable" placeholder="Ex. type d'accroche" required /></Field>
+            <Field label="Plateforme" name="platform"><NativeSelect name="platform" className="w-full">
+              <option value="">Toutes plateformes</option>
               {Object.entries(PLATFORM_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-            <Textarea name="variants" rows={2} placeholder="Variantes (une par ligne)" />
-            <Textarea name="criterion" rows={2} placeholder="Critère de réussite" />
-            <div className="flex items-center gap-2 text-sm">Du <Input type="date" name="start" className="w-40" /> au <Input type="date" name="end" className="w-40" /></div>
-            <select name="ruleId" className={select} aria-label="Règle testée">
-              <option value="">Règle testée (facultatif)</option>
+            </NativeSelect></Field>
+            <Field label="Variantes (une par ligne)" name="variants"><Textarea name="variants" rows={2} /></Field>
+            <Field label="Critère de réussite" name="criterion"><Textarea name="criterion" rows={2} /></Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Début" name="start"><Input type="date" name="start" /></Field>
+              <Field label="Fin" name="end"><Input type="date" name="end" /></Field>
+            </div>
+            <Field label="Règle testée (facultatif)" name="ruleId"><NativeSelect name="ruleId" className="w-full">
+              <option value="">Aucune</option>
               {(allRules ?? []).map((r) => <option key={r.id} value={r.id}>{r.statement.slice(0, 90)}</option>)}
-            </select>
-            <div className="md:col-span-2"><Button type="submit" variant="outline">Planifier</Button></div>
+            </NativeSelect></Field>
+            <div className="md:col-span-2"><SubmitButton variant="outline" pendingLabel="Enregistrement…">Planifier</SubmitButton></div>
           </ActionForm>
           {(experiments ?? []).map((e) => (
             <div key={e.id} className="space-y-2 rounded-md border p-3 text-sm">
@@ -258,18 +267,18 @@ export default async function LearningPage({ params, searchParams }: { params: P
               {e.status === "planned" && (
                 <div className="flex gap-2">
                   <ActionButton size="sm" variant="outline" action={setExperimentStatusAction.bind(null, brandId, e.id, "running")}>Démarrer</ActionButton>
-                  <ActionButton size="sm" variant="ghost" action={setExperimentStatusAction.bind(null, brandId, e.id, "cancelled")}>Annuler</ActionButton>
+                  <ActionButton size="sm" variant="ghost" action={setExperimentStatusAction.bind(null, brandId, e.id, "cancelled")}>Annuler l&apos;expérience</ActionButton>
                 </div>
               )}
               {(e.status === "running" || e.status === "planned") && (
-                <ActionForm action={concludeExperimentAction.bind(null, brandId, e.id)} className="flex flex-wrap gap-2">
-                  <Input name="conclusion" placeholder="Conclusion (avec les chiffres observés)" className="min-w-72 flex-1" required />
-                  <select name="outcome" className={select} aria-label="Issue">
+                <ActionForm action={concludeExperimentAction.bind(null, brandId, e.id)} className="flex flex-wrap items-end gap-3">
+                  <Field label="Conclusion (avec les chiffres observés)" name="conclusion" className="min-w-56 flex-1"><Input name="conclusion" required /></Field>
+                  <Field label="Issue" name="outcome"><NativeSelect name="outcome" className="w-full">
                     <option value="supports">Confirme l&apos;hypothèse</option>
                     <option value="contradicts">Infirme l&apos;hypothèse</option>
                     <option value="inconclusive">Non concluant</option>
-                  </select>
-                  <Button type="submit" size="sm">Conclure</Button>
+                  </NativeSelect></Field>
+                  <SubmitButton pendingLabel="Enregistrement…">Conclure</SubmitButton>
                 </ActionForm>
               )}
             </div>

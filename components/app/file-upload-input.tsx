@@ -78,11 +78,11 @@ export function FileUploadInput({
           <input type="hidden" name="filePath" value={state.path} />
           <input type="hidden" name="fileName" value={state.name} />
           <input type="hidden" name="fileType" value={state.type} />
-          <p className="text-xs text-emerald-700">Fichier envoyé.</p>
+          <p className="text-xs text-success">Fichier envoyé.</p>
         </>
       )}
       {state.status === "uploading" && <p className="text-xs text-muted-foreground">Envoi du fichier…</p>}
-      {state.status === "error" && <p className="text-xs text-destructive">{state.message}</p>}
+      {state.status === "error" && <p role="alert" className="text-xs text-destructive">{state.message}</p>}
     </div>
   );
 }

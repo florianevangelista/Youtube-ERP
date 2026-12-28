@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { requireBrandAccess } from "@/core/auth/session";
 import { createAdminClient } from "@/core/db/admin";
 import { hasEnv } from "@/core/config/env";
@@ -7,14 +8,15 @@ import { LIBRARY_TYPE_LABELS, listLibraryItems, type LibraryType } from "@/core/
 import type { Stylometrics } from "@/core/analytics/stylometrics";
 import type { VisualProfile, WritingProfile } from "@/prompts/schemas";
 import { ActionButton } from "@/components/app/action-button";
-import { ActionForm, SubmitButton } from "@/components/app/action-form";
+import { ActionForm, Field, SubmitButton } from "@/components/app/action-form";
+import { CheckboxField } from "@/components/app/checkbox-field";
+import { Notice } from "@/components/app/notice";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, fmtDecimal } from "@/lib/format";
 import type { ActionResult } from "@/lib/action";
 import {
   activateIdentityAction,
@@ -29,6 +31,8 @@ import {
 
 const STATUS: Record<string, string> = { draft: "brouillon", active: "active", archived: "archivée", rejected: "rejetée" };
 const ORIGIN: Record<string, string> = { generated: "générée", edited: "modifiée à la main", proposed: "révision proposée" };
+
+export const metadata: Metadata = { title: "Identités" };
 
 export default async function IdentitiesPage({ params }: { params: Promise<{ brandId: string }> }) {
   const { brandId } = await params;
@@ -48,7 +52,7 @@ export default async function IdentitiesPage({ params }: { params: Promise<{ bra
   return (
     <div className="space-y-6">
       <PageHeader title="Identités de la marque" description="Le cerveau de la marque : chaque outil lit la version active. Une proposition n'est appliquée qu'après votre validation." />
-      {!llm && <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">ANTHROPIC_API_KEY absente : la génération est désactivée, l&apos;édition manuelle reste possible.</p>}
+      {!llm && <Notice variant="warning">ANTHROPIC_API_KEY absente : la génération est désactivée, l&apos;édition manuelle reste possible.</Notice>}
 
       <Card>
         <CardHeader>
@@ -57,8 +61,8 @@ export default async function IdentitiesPage({ params }: { params: Promise<{ bra
         </CardHeader>
         <CardContent className="space-y-4">
           <ItemPicker items={textItems} action={generateWritingAction.bind(null, brandId)} label="Générer depuis ces références" disabled={!llm} empty="Ajoutez d'abord des scripts, accroches ou titres dans la Bibliothèque." />
-          <div className="flex items-center gap-2 text-sm">
-            <ActionButton variant="outline" action={proposeRevisionAction.bind(null, brandId)} disabled={!llm || !ctx.writingIdentity || !pendingDiffs} pendingLabel="Analyse…">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <ActionButton variant="outline" action={proposeRevisionAction.bind(null, brandId)} className="h-auto min-h-9 max-w-full whitespace-normal" disabled={!llm || !ctx.writingIdentity || !pendingDiffs} pendingLabel="Analyse…">
               Proposer une révision depuis mes modifications
             </ActionButton>
             <span className="text-muted-foreground">{pendingDiffs ?? 0} script(s) final(aux) modifié(s) non encore exploité(s)</span>
@@ -93,14 +97,14 @@ export default async function IdentitiesPage({ params }: { params: Promise<{ bra
                   {TEMPLATE_FORMAT_LABELS[f]} — {t.name} ({t.blocks.length} blocs{t.wordsPerMinute ? `, ${t.wordsPerMinute} mots/min` : ""}){!t.id && <Badge variant="outline" className="ml-2">par défaut</Badge>}
                 </summary>
                 <ActionForm action={saveTemplateAction.bind(null, brandId, f)} className="mt-3 space-y-2">
-                  <div className="flex gap-2">
-                    <Input name="name" defaultValue={t.name} className="max-w-sm" aria-label="Nom" />
-                    <Input name="wpm" type="number" min={60} max={300} defaultValue={t.wordsPerMinute ?? ""} placeholder="mots/min" className="w-32" aria-label="Débit" />
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,24rem)_10rem]">
+                    <Field label="Nom" name="name"><Input name="name" defaultValue={t.name} /></Field>
+                    <Field label="Débit (mots/min)" name="wpm"><Input name="wpm" type="number" min={60} max={300} defaultValue={t.wordsPerMinute ?? ""} /></Field>
                   </div>
-                  <Textarea name="blocks" rows={14} className="font-mono text-xs" defaultValue={JSON.stringify(t.blocks, null, 2)} aria-label="Blocs" />
+                  <Field label="Blocs (JSON)" name="blocks"><Textarea name="blocks" rows={14} className="font-mono md:text-xs" defaultValue={JSON.stringify(t.blocks, null, 2)} /></Field>
                   <div className="flex gap-2">
-                    <Button type="submit" size="sm">Enregistrer</Button>
-                    <ActionButton size="sm" variant="ghost" confirm="Revenir à la formule par défaut ?" action={resetTemplateAction.bind(null, brandId, f)}>Réinitialiser</ActionButton>
+                    <SubmitButton size="sm" pendingLabel="Enregistrement…">Enregistrer</SubmitButton>
+                    <ActionButton size="sm" variant="ghost" confirm={{ title: `Réinitialiser le gabarit « ${t.name} » ?`, description: "Vos réglages de ce format seront remplacés par la formule par défaut.", confirmLabel: "Réinitialiser" }} action={resetTemplateAction.bind(null, brandId, f)}>Réinitialiser</ActionButton>
                   </div>
                 </ActionForm>
               </details>
@@ -116,14 +120,13 @@ function ItemPicker({ items, action, label, disabled, empty }: { items: Awaited<
   if (items.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
   return (
     <ActionForm action={action} className="space-y-2">
-          <div className="grid max-h-56 gap-1 overflow-y-auto rounded-md border p-2 text-sm md:grid-cols-2">
+          <div className="grid max-h-56 gap-x-4 overflow-y-auto rounded-md border p-2 text-sm md:grid-cols-2">
             {items.map((it) => (
-              <label key={it.id} className="flex items-center gap-2">
-                <input type="checkbox" name="items" value={it.id} defaultChecked={it.is_winner} />
-                <span className="truncate">{it.title || "(sans titre)"}</span>
+              <CheckboxField key={it.id} name="items" value={it.id} defaultChecked={it.is_winner} className="min-w-0">
+                <span className="min-w-0 truncate">{it.title || "(sans titre)"}</span>
                 <span className="text-xs text-muted-foreground">{LIBRARY_TYPE_LABELS[it.type as LibraryType] ?? it.type}</span>
                 {it.is_winner && <Badge variant="secondary">gagnant</Badge>}
-              </label>
+              </CheckboxField>
             ))}
           </div>
           <SubmitButton disabled={disabled} pendingLabel="Analyse… (1 à 2 min)">{label}</SubmitButton>
@@ -156,9 +159,9 @@ function VersionList({ brandId, kind, versions }: { brandId: string; kind: "writ
             <details>
               <summary className="cursor-pointer text-xs text-muted-foreground">Modifier (crée une nouvelle version)</summary>
               <ActionForm action={saveIdentityJsonAction.bind(null, brandId, kind)} className="mt-2 space-y-2">
-                <Input name="summary" placeholder="Résumé du changement" />
-                <Textarea name="profile" rows={16} className="font-mono text-xs" defaultValue={JSON.stringify(v.profile, null, 2)} />
-                <Button type="submit" size="sm" variant="outline">Enregistrer comme nouvelle version</Button>
+                <Field label="Résumé du changement" name="summary"><Input name="summary" /></Field>
+                <Field label="Fiche (JSON)" name="profile"><Textarea name="profile" rows={16} className="font-mono md:text-xs" defaultValue={JSON.stringify(v.profile, null, 2)} /></Field>
+                <SubmitButton size="sm" variant="outline" pendingLabel="Enregistrement…">Enregistrer comme nouvelle version</SubmitButton>
               </ActionForm>
             </details>
           </div>
@@ -170,9 +173,9 @@ function VersionList({ brandId, kind, versions }: { brandId: string; kind: "writ
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[160px_1fr] gap-2">
+    <div className="grid gap-x-2 max-md:pb-1 md:grid-cols-[160px_1fr]">
       <dt className="text-muted-foreground">{label}</dt>
-      <dd>{children}</dd>
+      <dd className="min-w-0 [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
 }
@@ -193,7 +196,7 @@ function WritingView({ p, s }: { p: WritingProfile; s: Stylometrics | null }) {
       <Row label="Titres">{p.titles.preferredStructures.join(", ")} · {p.titles.length}</Row>
       {s && (
         <Row label="Mesures (code)">
-          phrases {s.sentenceLength.mean?.toFixed(1) ?? "—"} mots en moyenne · {s.wordsPerMinute ? `${Math.round(s.wordsPerMinute)} mots/min` : "débit inconnu"} · {s.wordCount ?? "—"} mots analysés
+          phrases {fmtDecimal(s.sentenceLength.mean)} mots en moyenne · {s.wordsPerMinute ? `${Math.round(s.wordsPerMinute)} mots/min` : "débit inconnu"} · {s.wordCount ?? "—"} mots analysés
         </Row>
       )}
     </dl>

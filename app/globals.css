@@ -11,24 +11,35 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
+  --primary: oklch(0.488 0.243 264.376);
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: oklch(0.46 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --ring: oklch(0.546 0.245 262.881);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
   --sidebar: oklch(0.985 0 0);
+  /* Selected item (menu, chips) */
+  --selected: oklch(0.932 0.032 255.585);
+  --selected-foreground: oklch(0.424 0.199 265.638);
+  /* Status colours: text, soft background. Every pair passes 4.5:1. */
+  --success: oklch(0.448 0.119 151.328);
+  --success-soft: oklch(0.982 0.018 155.826);
+  --warning: oklch(0.414 0.112 45.904);
+  --warning-soft: oklch(0.962 0.059 95.617);
+  --danger: oklch(0.444 0.177 26.899);
+  --danger-soft: oklch(0.971 0.013 17.38);
+  --exceptional: oklch(0.496 0.265 301.924);
 }
 
 @theme inline {
@@ -58,6 +69,15 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
   --color-sidebar: var(--sidebar);
+  --color-selected: var(--selected);
+  --color-selected-foreground: var(--selected-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-exceptional: var(--exceptional);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -71,6 +91,36 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* Comfortable touch targets on phones and tablets */
+  @media (pointer: coarse) {
+    [data-slot="button"], [data-slot="input"], [data-slot="native-select"], [data-slot="dropdown-menu-item"], [data-slot="dropdown-menu-trigger"], summary {
+      min-height: 44px;
+    }
+    [data-slot="button"][data-size^="icon"], [data-slot="dropdown-menu-trigger"][data-size^="icon"] {
+      min-width: 44px;
+    }
+    summary {
+      padding-block: 10px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Wide tables become one card per row on phones; cells carry data-label. */
+@media (max-width: 767px) {
+  .table-stack, .table-stack tbody, .table-stack tr, .table-stack td { display: block; width: auto; }
+  .table-stack { min-width: 0; }
+  .table-stack thead { display: none; }
+  .table-stack tr { padding-block: 0.75rem; }
+  .table-stack td { padding: 0.25rem 0; white-space: normal; max-width: none; overflow-wrap: anywhere; }
+  .table-stack td:empty, .table-stack td.max-md\:hidden { display: none; }
+  .table-stack td[data-label]::before { content: attr(data-label); display: inline-block; width: 8rem; font-size: 0.75rem; color: var(--muted-foreground); }
 }
 
 .prose-report h1 { @apply text-xl font-semibold mt-2 mb-3; }

@@ -25,7 +25,7 @@ export function getModule(id: string): ModuleManifest | undefined {
 export function menuEntries() {
   return listModules()
     .filter((m) => m.menu)
-    .map((m) => ({ id: m.id, label: m.menu!.label, icon: m.menu!.icon, order: m.menu!.order }))
+    .map((m) => ({ id: m.id, ...m.menu! }))
     .sort((a, b) => a.order - b.order);
 }
 

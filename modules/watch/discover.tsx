@@ -18,7 +18,7 @@ export function Discover({ search, add }: { search: (q: string) => Promise<Actio
   return (
     <div className="space-y-2">
       <div className="flex gap-2">
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Mots-clés de la niche" className="max-w-sm" />
+        <Input aria-label="Rechercher des chaînes" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Mots-clés de la niche" className="max-w-sm" />
         <Button
           variant="secondary"
           disabled={pending}

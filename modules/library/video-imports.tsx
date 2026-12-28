@@ -5,8 +5,10 @@ import { getVideoImport, listVideoImports } from "@/core/library/import";
 import { LIBRARY_TYPE_LABELS, type LibraryType } from "@/core/library/types";
 import type { ModuleScreen } from "@/core/modules/types";
 import { ActionButton } from "@/components/app/action-button";
-import { ActionForm, SubmitButton } from "@/components/app/action-form";
+import { ActionMenu } from "@/components/app/action-menu";
+import { ActionForm, Field, SubmitButton } from "@/components/app/action-form";
 import { AutoRefresh } from "@/components/app/auto-refresh";
+import { Notice } from "@/components/app/notice";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,8 +32,8 @@ export async function VideoImports({ brandId }: { brandId: string }) {
         <h2 className="font-medium">Décortiquer une vidéo YouTube</h2>
         <p className="text-sm text-muted-foreground">Collez un lien : script, accroche, titre, miniature, structure et style visuel sont récupérés et rangés tout seuls.</p>
       </div>
-      <ActionForm action={importVideoAction.bind(null, brandId)} resetOnSuccess className="flex flex-wrap gap-2">
-        <Input name="url" required aria-label="Lien de la vidéo YouTube" placeholder="https://www.youtube.com/watch?v=…" className="min-w-60 flex-1" />
+      <ActionForm action={importVideoAction.bind(null, brandId)} resetOnSuccess className="flex flex-wrap items-end gap-3">
+        <Field label="Lien de la vidéo" name="url" className="min-w-56 flex-1"><Input name="url" type="url" required placeholder="https://www.youtube.com/watch?v=…" /></Field>
         <SubmitButton pendingLabel="Lecture du lien…">Décortiquer</SubmitButton>
       </ActionForm>
       {imports.length > 0 && (
@@ -40,7 +42,7 @@ export async function VideoImports({ brandId }: { brandId: string }) {
             <Link key={i.id} href={`/b/${brandId}/m/library/video/${i.id}`} className="rounded-md border p-2 text-sm hover:bg-accent">
               {i.videos?.thumbnail_url && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={i.videos.thumbnail_url} alt="" className="mb-2 aspect-video w-full rounded object-cover" />
+                <img src={i.videos.thumbnail_url} alt="" className="mb-2 aspect-video w-full rounded object-cover" loading="lazy" />
               )}
               <div className="line-clamp-2 font-medium">{i.videos?.title}</div>
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
@@ -102,12 +104,23 @@ export const VideoSheet: ModuleScreen = async ({ brandId, path }) => {
         <a href={row.source_url} target="_blank" rel="noreferrer" className="text-sm underline">Voir sur YouTube</a>
         <div className="ml-auto flex gap-2">
           {row.status === "partial" && <ActionButton size="sm" action={retryVideoImportAction.bind(null, brandId, importId)}>Réessayer l&apos;analyse</ActionButton>}
-          <ActionButton size="sm" variant="ghost" confirm="Supprimer cette vidéo et toutes ses références de la bibliothèque ?" redirectTo={`/b/${brandId}/m/library`} action={deleteVideoImportAction.bind(null, brandId, importId)}>Supprimer</ActionButton>
+          <ActionMenu
+            label="Autres actions"
+            items={[
+              {
+                label: "Supprimer la vidéo",
+                destructive: true,
+                confirm: { title: `Supprimer « ${video.title || "cette vidéo"} » ?`, description: "La vidéo et toutes ses références seront retirées de la bibliothèque. Cette action est définitive.", confirmLabel: "Supprimer la vidéo", cancelLabel: "Garder" },
+                redirectTo: `/b/${brandId}/m/library`,
+                action: deleteVideoImportAction.bind(null, brandId, importId),
+              },
+            ]}
+          />
         </div>
       </div>
-      {row.status === "pending" && <p className="rounded-md border p-3 text-sm">Analyse en cours : comptez 1 à 5 minutes selon la durée de la vidéo. La page se met à jour toute seule.{row.error ? ` Dernier essai : ${row.error}` : ""}</p>}
-      {row.status === "partial" && <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">{row.error}</p>}
-      {b && !data.hasTranscript && <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">Gemini a refusé de recopier les paroles de cette vidéo : le reste de l&apos;analyse est complet.</p>}
+      {row.status === "pending" && <Notice>Analyse en cours : comptez 1 à 5 minutes selon la durée de la vidéo. La page se met à jour toute seule.{row.error ? ` Dernier essai : ${row.error}` : ""}</Notice>}
+      {row.status === "partial" && <Notice variant="warning">{row.error}</Notice>}
+      {b && !data.hasTranscript && <Notice variant="warning">Gemini a refusé de recopier les paroles de cette vidéo : le reste de l&apos;analyse est complet.</Notice>}
 
       <div className="grid gap-4 md:grid-cols-2">
         <Section title="Miniature">

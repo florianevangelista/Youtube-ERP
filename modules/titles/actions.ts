@@ -15,7 +15,7 @@ import { libraryExamples } from "@/core/library/service";
 import { runPrompt } from "@/core/llm/run-prompt";
 import { cosine } from "@/core/analytics/vector";
 import { confidenceFromMethod, filterTitle, knnPredict, nearDuplicates, ridgePredict, selectDiverseTop } from "@/core/analytics/titles";
-import { safeAction, type ActionResult } from "@/lib/action";
+import { FieldError, safeAction, type ActionResult } from "@/lib/action";
 import { chooseModel } from "./scoring";
 
 const TITLE_COUNT = 25;
@@ -258,7 +258,7 @@ export async function addManualTitleAction(brandId: string, contentId: string, f
     await requireBrandAccess(brandId, "editor");
     const text = String(formData.get("text") ?? "").trim();
     const kind = formData.get("kind") === "hook_text" ? "hook_text" : "title";
-    if (!text) throw new Error("Texte vide");
+    if (!text) throw new FieldError("text", "Saisissez un texte.");
     const { error } = await createAdminClient()
       .from("title_candidates")
       .insert({ brand_id: brandId, content_item_id: contentId, batch_id: randomUUID(), text, kind, status: "kept", scoring_method: "manual", structure: "manual" });

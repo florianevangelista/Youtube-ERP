@@ -1,14 +1,20 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { requireBrandAccess } from "@/core/auth/session";
 import { CONTENT_STATUSES, CONTENT_STATUS_LABELS, listContents } from "@/core/contents/service";
 import { PLATFORM_LABELS, type Platform } from "@/core/platforms/types";
-import { ActionForm, SubmitButton } from "@/components/app/action-form";
+import { ActionForm, Field, SubmitButton } from "@/components/app/action-form";
+import { CheckboxField } from "@/components/app/checkbox-field";
 import { PageHeader } from "@/components/app/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { fmtDate } from "@/lib/format";
+import { formatLabel, platformLabel } from "@/lib/labels";
+import { Board } from "./board";
 import { createContentAction, moveContentAction } from "./actions";
 import { StatusSelect } from "./status-select";
+
+export const metadata: Metadata = { title: "Studio" };
 
 export default async function StudioPage({ params }: { params: Promise<{ brandId: string }> }) {
   const { brandId } = await params;
@@ -19,51 +25,47 @@ export default async function StudioPage({ params }: { params: Promise<{ brandId
   return (
     <div className="space-y-6">
       <PageHeader title="Studio" description="Chaque contenu passe de l'idée à l'analyse. Ouvrez une carte pour le brief, le script, les titres, la miniature et les visuels." />
-      <ActionForm action={createContentAction.bind(null, brandId)} redirectTo={`/b/${brandId}/content/{data}`} className="flex flex-wrap items-end gap-2 rounded-md border p-3">
-            <div className="min-w-64 flex-1">
-              <label className="text-xs text-muted-foreground" htmlFor="title">Nouveau contenu</label>
-              <Input id="title" name="title" placeholder="Titre de travail" required />
-            </div>
-            <Input name="topic" placeholder="Sujet (facultatif)" className="w-56" />
-            <select name="format" className="h-9 rounded-md border bg-background px-2 text-sm" defaultValue="long" aria-label="Format">
-              <option value="long">Format long</option>
-              <option value="short">Format court</option>
-            </select>
-            <div className="flex gap-2 text-sm">
-              {(["youtube", "instagram", "tiktok"] as Platform[]).map((p) => (
-                <label key={p} className="flex items-center gap-1">
-                  <input type="checkbox" name="platforms" value={p} defaultChecked={p === "youtube"} /> {PLATFORM_LABELS[p]}
-                </label>
-              ))}
-            </div>
-            <SubmitButton pendingLabel="Création…">Créer</SubmitButton>
+      <ActionForm action={createContentAction.bind(null, brandId)} redirectTo={`/b/${brandId}/content/{data}`} className="grid gap-3 rounded-lg border p-4 md:grid-cols-[2fr_1.3fr_auto]">
+        <Field label="Nouveau contenu" name="title"><Input name="title" placeholder="Titre de travail" required /></Field>
+        <Field label="Sujet (facultatif)" name="topic"><Input name="topic" /></Field>
+        <Field label="Format" name="format">
+          <NativeSelect name="format" defaultValue="long">
+            <option value="long">Format long</option>
+            <option value="short">Format court</option>
+          </NativeSelect>
+        </Field>
+        <div className="flex flex-wrap items-center justify-between gap-3 md:col-span-3">
+          <fieldset className="flex flex-wrap gap-x-4">
+            <legend className="sr-only">Plateformes</legend>
+            {(["youtube", "instagram", "tiktok"] as Platform[]).map((p) => (
+              <CheckboxField key={p} name="platforms" value={p} defaultChecked={p === "youtube"}>{PLATFORM_LABELS[p]}</CheckboxField>
+            ))}
+          </fieldset>
+          <SubmitButton pendingLabel="Création…">Créer</SubmitButton>
+        </div>
       </ActionForm>
-      <div className="flex gap-3 overflow-x-auto pb-4">
-        {CONTENT_STATUSES.map((status) => {
+      <Board
+        columns={CONTENT_STATUSES.map((status) => {
           const items = contents.filter((c) => c.status === status);
-          return (
-            <div key={status} className="w-64 shrink-0 rounded-md bg-muted/50 p-2">
-              <div className="mb-2 flex items-center justify-between px-1 text-sm font-medium">
-                {CONTENT_STATUS_LABELS[status]} <Badge variant="outline">{items.length}</Badge>
+          return {
+            id: status,
+            label: CONTENT_STATUS_LABELS[status],
+            count: items.length,
+            cards: items.map((c) => (
+              <div key={c.id} className="rounded-md border bg-background p-3 text-sm shadow-xs">
+                <Link href={`/b/${brandId}/content/${c.id}`} className="block font-medium hover:underline pointer-coarse:py-2">{c.working_title}</Link>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {formatLabel(c.format)} · {c.target_platforms.map(platformLabel).join(", ")}
+                </p>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <span className="text-xs whitespace-nowrap text-muted-foreground">{fmtDate(c.updated_at)}</span>
+                  <StatusSelect label={`Étape de « ${c.working_title} »`} value={c.status} options={options} move={moveContentAction.bind(null, brandId, c.id)} />
+                </div>
               </div>
-              <div className="space-y-2">
-                {items.map((c) => (
-                  <div key={c.id} className="rounded-md border bg-background p-2 text-sm shadow-xs">
-                    <Link href={`/b/${brandId}/content/${c.id}`} className="font-medium hover:underline">{c.working_title}</Link>
-                    <div className="mt-1 flex flex-wrap gap-1 text-xs text-muted-foreground">
-                      <span>{c.format === "long" ? "long" : "court"}</span>·<span>{c.target_platforms.map((p) => PLATFORM_LABELS[p as Platform] ?? p).join(", ")}</span>
-                    </div>
-                    <div className="mt-2 flex items-center justify-between">
-                      <span className="text-xs text-muted-foreground">{fmtDate(c.updated_at)}</span>
-                      <StatusSelect value={c.status} options={options} move={moveContentAction.bind(null, brandId, c.id)} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
+            )),
+          };
         })}
-      </div>
+      />
     </div>
   );
 }
