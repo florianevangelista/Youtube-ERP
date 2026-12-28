@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireBrandAccess } from "@/core/auth/session";
 import { getModule } from "@/core/modules/registry";
 
 export const maxDuration = 300;
+
+export async function generateMetadata({ params }: { params: Promise<{ module: string }> }): Promise<Metadata> {
+  const manifest = getModule((await params).module);
+  return manifest ? { title: manifest.menu?.label ?? manifest.name } : {};
+}
 
 /** Module router: /b/<brand>/m/<module>/<screen>/... → manifest screens. */
 export default async function ModulePage({
