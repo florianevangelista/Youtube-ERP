@@ -1,16 +1,18 @@
+import type { Metadata } from "next";
 import { requireBrandAccess } from "@/core/auth/session";
 import { createAdminClient } from "@/core/db/admin";
 import { parseBrandSettings, RESOURCE_LABELS } from "@/core/brands/settings";
 import { PLATFORM_LABELS, type Platform } from "@/core/platforms/types";
 import { ADAPTERS, CONNECTOR_LABELS } from "@/platforms/registry";
 import { ActionButton } from "@/components/app/action-button";
-import { ActionForm } from "@/components/app/action-form";
+import { ActionForm, Field, SubmitButton } from "@/components/app/action-form";
+import { CheckboxField } from "@/components/app/checkbox-field";
+import { Notice } from "@/components/app/notice";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { fmtDateTime } from "@/lib/format";
 import { deleteBrandAction, disconnectAccountAction, saveGeneralAction, saveSettingsAction, syncAccountAction } from "./actions";
@@ -19,13 +21,13 @@ const ACCOUNT_STATUS: Record<string, string> = { active: "actif", expired: "à r
 
 function NumberField({ name, label, value, step = "0.1", help }: { name: string; label: string; value: number; step?: string; help?: string }) {
   return (
-    <div className="space-y-1">
-      <Label htmlFor={name} className="text-xs">{label}</Label>
-      <Input id={name} name={name} type="number" step={step} defaultValue={value} className="h-8" />
-      {help && <p className="text-[11px] text-muted-foreground">{help}</p>}
-    </div>
+    <Field label={label} name={name} help={help} className="flex flex-col justify-end">
+      <Input name={name} type="number" inputMode="decimal" step={step} defaultValue={value} />
+    </Field>
   );
 }
+
+export const metadata: Metadata = { title: "Réglages de la marque" };
 
 export default async function BrandSettingsPage({ params, searchParams }: { params: Promise<{ brandId: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { brandId } = await params;
@@ -41,9 +43,9 @@ export default async function BrandSettingsPage({ params, searchParams }: { para
   return (
     <div className="max-w-4xl space-y-6">
       <PageHeader title="Réglages de la marque" description={brand.name} />
-      {sp.created && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-900">Marque créée. Connectez ses comptes, ajoutez des chaînes suivies dans Veille et des références dans Bibliothèque.</p>}
-      {sp.connected && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-900">Compte connecté. La première synchronisation est en file d&apos;attente.</p>}
-      {sp.error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-900">{sp.error}</p>}
+      {sp.created && <Notice variant="success">Marque créée. Connectez ses comptes, ajoutez des chaînes suivies dans Veille et des références dans Bibliothèque.</Notice>}
+      {sp.connected && <Notice variant="success">Compte connecté. La première synchronisation est en file d&apos;attente.</Notice>}
+      {sp.error && <Notice variant="error">{sp.error}</Notice>}
 
       <Card>
         <CardHeader><CardTitle className="text-base">Comptes connectés</CardTitle><CardDescription>API officielles uniquement. Un seul compte par plateforme : pour en changer, déconnectez d&apos;abord l&apos;actuel ; pour une autre chaîne, créez une autre marque. Les jetons sont chiffrés en base.</CardDescription></CardHeader>
@@ -63,7 +65,7 @@ export default async function BrandSettingsPage({ params, searchParams }: { para
               <div className="flex gap-1">
                 {a.status === "active" && <ActionButton size="sm" variant="outline" action={syncAccountAction.bind(null, brandId, a.id)}>Synchroniser</ActionButton>}
                 {a.status !== "disconnected" && role === "owner" && (
-                  <ActionButton size="sm" variant="ghost" confirm="Déconnecter ce compte ? Les jetons seront supprimés." action={disconnectAccountAction.bind(null, brandId, a.id)}>Déconnecter</ActionButton>
+                  <ActionButton size="sm" variant="ghost" confirm={{ title: `Déconnecter ${a.display_name ?? a.handle ?? "ce compte"} ?`, description: "L'accès enregistré sera supprimé et la synchronisation s'arrêtera. Les vidéos déjà importées sont conservées.", confirmLabel: "Déconnecter le compte" }} action={disconnectAccountAction.bind(null, brandId, a.id)}>Déconnecter</ActionButton>
                 )}
               </div>
             </div>
@@ -92,14 +94,11 @@ export default async function BrandSettingsPage({ params, searchParams }: { para
         <CardContent>
           <ActionForm action={saveGeneralAction.bind(null, brandId)} className="space-y-3">
             <div className="grid gap-3 md:grid-cols-[1fr_100px]">
-              <div className="space-y-1"><Label htmlFor="name">Nom</Label><Input id="name" name="name" defaultValue={brand.name} required /></div>
-              <div className="space-y-1"><Label htmlFor="language">Langue</Label><Input id="language" name="language" defaultValue={brand.language} /></div>
+              <Field label="Nom" name="name"><Input name="name" defaultValue={brand.name} required /></Field>
+              <Field label="Langue" name="language"><Input name="language" defaultValue={brand.language} /></Field>
             </div>
-            <div className="space-y-1">
-              <Label htmlFor="niche">Description de la niche</Label>
-              <Textarea id="niche" name="niche" rows={3} defaultValue={brand.niche_description} />
-            </div>
-            <Button type="submit" size="sm">Enregistrer</Button>
+            <Field label="Description de la niche" name="niche"><Textarea name="niche" rows={3} defaultValue={brand.niche_description} /></Field>
+            <SubmitButton pendingLabel="Enregistrement…">Enregistrer</SubmitButton>
           </ActionForm>
         </CardContent>
       </Card>
@@ -110,12 +109,12 @@ export default async function BrandSettingsPage({ params, searchParams }: { para
           <ActionForm action={saveSettingsAction.bind(null, brandId)} className="space-y-5">
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium">Moyens disponibles (visuels et miniatures)</legend>
-              <div className="flex flex-wrap gap-4 text-sm">
+              <div className="flex flex-wrap gap-x-4 text-sm">
                 {(Object.keys(RESOURCE_LABELS) as (keyof typeof RESOURCE_LABELS)[]).map((k) => (
-                  <label key={k} className="flex items-center gap-1"><input type="checkbox" name={k} defaultChecked={s.resources[k]} /> {RESOURCE_LABELS[k]}</label>
+                  <CheckboxField key={k} name={k} defaultChecked={s.resources[k]}>{RESOURCE_LABELS[k]}</CheckboxField>
                 ))}
               </div>
-              <Input name="resourceNotes" defaultValue={s.resources.notes} placeholder="Précisions (décors, matériel, contraintes)" />
+              <Field label="Précisions" name="resourceNotes"><Input name="resourceNotes" defaultValue={s.resources.notes} placeholder="Décors, matériel, contraintes" /></Field>
             </fieldset>
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium">Score d&apos;opportunité de la veille</legend>
@@ -139,18 +138,18 @@ export default async function BrandSettingsPage({ params, searchParams }: { para
                 <NumberField name="retentionDropFactor" label="Chute de rétention (× pente)" value={s.retentionDropFactor} />
               </div>
             </fieldset>
-            <Button type="submit" size="sm">Enregistrer les réglages</Button>
+            <SubmitButton pendingLabel="Enregistrement…">Enregistrer les réglages</SubmitButton>
           </ActionForm>
         </CardContent>
       </Card>
 
       {role === "owner" && (
-        <Card className="border-red-200">
-          <CardHeader><CardTitle className="text-base text-red-800">Supprimer la marque</CardTitle><CardDescription>Supprime définitivement ses comptes, contenus, bibliothèque, identités et règles. Le catalogue partagé des vidéos est conservé.</CardDescription></CardHeader>
+        <Card className="border-destructive/30">
+          <CardHeader><CardTitle className="text-base text-destructive">Supprimer la marque</CardTitle><CardDescription>Supprime définitivement ses comptes, contenus, bibliothèque, identités et règles. Le catalogue partagé des vidéos est conservé.</CardDescription></CardHeader>
           <CardContent>
-            <ActionForm action={deleteBrandAction.bind(null, brandId)} redirectTo="/" className="flex gap-2">
-              <Input name="confirm" placeholder={`Saisissez « ${brand.name} »`} className="max-w-xs" />
-              <Button type="submit" variant="destructive" size="sm">Supprimer</Button>
+            <ActionForm action={deleteBrandAction.bind(null, brandId)} redirectTo="/" className="flex flex-wrap items-end gap-3">
+              <Field label={`Pour confirmer, saisissez « ${brand.name} »`} name="confirm" className="w-full max-w-xs"><Input name="confirm" autoComplete="off" /></Field>
+              <SubmitButton variant="destructive" pendingLabel="Suppression…">Supprimer la marque</SubmitButton>
             </ActionForm>
           </CardContent>
         </Card>

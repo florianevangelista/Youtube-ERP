@@ -16,7 +16,7 @@ import {
 import { TEMPLATE_FORMAT_LABELS, type TemplateFormat } from "@/core/identities/format-templates";
 import { signedFileUrl } from "@/core/library/service";
 import { identityVisualSchema, identityWritingSchema } from "@/prompts/schemas";
-import { safeAction, type ActionResult } from "@/lib/action";
+import { FieldError, safeAction, type ActionResult } from "@/lib/action";
 
 export async function generateWritingAction(brandId: string, formData: FormData): Promise<ActionResult> {
   return safeAction(async () => {
@@ -68,7 +68,7 @@ export async function saveIdentityJsonAction(brandId: string, kind: "writing" | 
     }
     const schema = kind === "writing" ? identityWritingSchema : identityVisualSchema;
     const r = schema.safeParse(parsed);
-    if (!r.success) throw new Error(`Fiche invalide : ${r.error.issues[0]?.path.join(".")} ${r.error.issues[0]?.message}`);
+    if (!r.success) throw new FieldError("profile", `Fiche invalide : ${r.error.issues[0]?.path.join(".")} ${r.error.issues[0]?.message}`);
     await saveEditedIdentity(brandId, kind, r.data, String(formData.get("summary") ?? "Modification manuelle"));
   }, "Nouvelle version enregistrée en brouillon : validez-la pour l'appliquer.");
 }
@@ -104,7 +104,7 @@ export async function saveTemplateAction(brandId: string, format: string, formDa
       throw new Error("JSON des blocs invalide");
     }
     const r = z.array(blockSchema).min(1).safeParse(blocks);
-    if (!r.success) throw new Error(`Blocs invalides : ${r.error.issues[0]?.path.join(".")} ${r.error.issues[0]?.message}`);
+    if (!r.success) throw new FieldError("blocks", `Blocs invalides : ${r.error.issues[0]?.path.join(".")} ${r.error.issues[0]?.message}`);
     const wpmRaw = String(formData.get("wpm") ?? "").trim();
     const wpm = wpmRaw ? Number(wpmRaw) : null;
     if (wpm != null && (!Number.isFinite(wpm) || wpm < 60 || wpm > 300)) throw new Error("Débit entre 60 et 300 mots/minute");

@@ -6,12 +6,11 @@ import type { ContentTabProps } from "@/core/modules/types";
 import type { ThumbnailCheck } from "@/core/analytics/thumbnail-checks";
 import type { ThumbnailConcept } from "@/prompts/schemas";
 import { ActionButton } from "@/components/app/action-button";
-import { ActionForm } from "@/components/app/action-form";
+import { ActionForm, Field, SubmitButton } from "@/components/app/action-form";
 import { FileUploadInput } from "@/components/app/file-upload-input";
+import { Notice } from "@/components/app/notice";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { generateConceptsAction, selectConceptAction, uploadThumbnailAction } from "./actions";
 
 export default async function ThumbnailsTab({ brandId, contentId }: ContentTabProps) {
@@ -33,7 +32,7 @@ export default async function ThumbnailsTab({ brandId, contentId }: ContentTabPr
 
   return (
     <div className="space-y-4">
-      {!llm && <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">ANTHROPIC_API_KEY absente : la génération des concepts est désactivée.</p>}
+      {!llm && <Notice variant="warning">ANTHROPIC_API_KEY absente : la génération des concepts est désactivée.</Notice>}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Concepts de miniature</CardTitle>
@@ -55,7 +54,7 @@ export default async function ThumbnailsTab({ brandId, contentId }: ContentTabPr
           const img = images.get(row.id);
           return (
             <Card key={row.id} className={row.selected ? "border-primary ring-1 ring-primary" : ""}>
-              <CardHeader className="pb-2">
+              <CardHeader>
                 <div className="flex items-center justify-between">
                   <Badge variant="outline">Concept {row.ab_variant}</Badge>
                   {row.selected ? <Badge>Retenu</Badge> : <ActionButton size="sm" variant="outline" action={selectConceptAction.bind(null, brandId, contentId, row.id)}>Retenir</ActionButton>}
@@ -94,12 +93,12 @@ export default async function ThumbnailsTab({ brandId, contentId }: ContentTabPr
                 </div>
                 <ul className="space-y-0.5 text-xs">
                   {checks.map((ch) => (
-                    <li key={ch.code} className={ch.ok ? "text-emerald-700" : "text-amber-700"}>{ch.ok ? "✓" : "⚠"} {ch.message}</li>
+                    <li key={ch.code} className={ch.ok ? "text-success" : "text-warning"}>{ch.ok ? "✓" : "⚠"} {ch.message}</li>
                   ))}
                 </ul>
-                <ActionForm action={uploadThumbnailAction.bind(null, brandId, row.id)} className="flex items-start gap-2">
-                  <FileUploadInput brandId={brandId} kind="thumbnail" accept="image/*" className="text-xs" />
-                  <Button type="submit" size="sm" variant="outline">Joindre</Button>
+                <ActionForm action={uploadThumbnailAction.bind(null, brandId, row.id)} className="flex flex-wrap items-end gap-2">
+                  <Field label="Miniature réalisée" className="flex-1"><FileUploadInput brandId={brandId} kind="thumbnail" accept="image/*" /></Field>
+                  <SubmitButton size="sm" variant="outline" pendingLabel="Envoi…">Joindre</SubmitButton>
                 </ActionForm>
               </CardContent>
             </Card>

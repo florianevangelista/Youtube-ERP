@@ -6,13 +6,18 @@ import { nicheVideos } from "@/core/engine/queries";
 import { hasEnv } from "@/core/config/env";
 import { PageHeader, EmptyState } from "@/components/app/page-header";
 import { ActionButton } from "@/components/app/action-button";
-import { ActionForm } from "@/components/app/action-form";
+import { ActionMenu } from "@/components/app/action-menu";
+import { ActionForm, Field, SubmitButton } from "@/components/app/action-form";
+import { FilterForm } from "@/components/app/filter-form";
+import { LinkTabs } from "@/components/app/link-tabs";
+import { Notice } from "@/components/app/notice";
 import { VideoTable } from "@/components/app/video-table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { fmtCompact, fmtDateTime } from "@/lib/format";
+import { NativeSelect } from "@/components/ui/native-select";
+import { fmtCompact, fmtDateTime, fmtDecimal } from "@/lib/format";
+import { formatLabel, platformLabel } from "@/lib/labels";
 import { Discover } from "./discover";
 import {
   addDiscoveredAction,
@@ -26,20 +31,36 @@ import {
   toggleSourceAction,
 } from "./actions";
 
+const SIZE_LABELS: Record<string, string> = { micro: "très petite", small: "petite", mid: "moyenne", large: "grande" };
+
 function Tabs({ brandId, active }: { brandId: string; active: string }) {
   const tabs = [
     ["", "Opportunités"],
     ["outliers", "Surperformances"],
     ["sources", "Comptes suivis"],
-  ];
+  ] as const;
   return (
-    <div className="mb-4 flex gap-1 border-b">
-      {tabs.map(([id, label]) => (
-        <Link key={id} href={`/b/${brandId}/m/watch${id ? `/${id}` : ""}`} className={`border-b-2 px-3 py-2 text-sm ${active === id ? "border-primary font-medium" : "border-transparent text-muted-foreground"}`}>
-          {label}
-        </Link>
-      ))}
+    <div className="mb-4">
+      <LinkTabs label="Veille" tabs={tabs.map(([id, label]) => ({ href: `/b/${brandId}/m/watch${id ? `/${id}` : ""}`, label, active: active === id }))} />
     </div>
+  );
+}
+
+/** Components of the opportunity score (0 to 1), as small labelled bars. */
+function ScoreBars({ components: c }: { components: Record<string, number> }) {
+  const bars = [["Force", c.F], ["Fraîcheur", c.R], ["Adéquation", c.A], ["Saturation", c.Sat], ["Nouveauté", c.N]] as const;
+  return (
+    <dl className="grid gap-x-6 gap-y-1.5 text-xs sm:grid-cols-2 lg:grid-cols-5">
+      {bars.map(([label, value]) => (
+        <div key={label} className="grid grid-cols-[5.5rem_1fr_2rem] items-center gap-2 lg:grid-cols-[1fr_auto]">
+          <dt className="text-muted-foreground">{label}</dt>
+          <div aria-hidden="true" className="h-1.5 rounded-full bg-muted lg:order-3 lg:col-span-2">
+            <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(1, Math.max(0, value ?? 0)) * 100}%` }} />
+          </div>
+          <dd className="text-right tabular-nums">{fmtDecimal(value, 2)}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -67,15 +88,14 @@ const Opportunities: ModuleScreen = async ({ brandId, searchParams }) => {
         actions={<ActionButton variant="secondary" action={refreshTopicsAction.bind(null, brandId)}>Recalculer</ActionButton>}
       />
       <Tabs brandId={brandId} active="" />
-      <form method="get" className="mb-4 flex gap-2 text-sm">
-        <select name="platform" defaultValue={platform} className="rounded-md border bg-background px-2 py-1">
+      <FilterForm className="mb-4">
+        <NativeSelect name="platform" defaultValue={platform} aria-label="Plateforme">
           <option value="">Toutes plateformes</option>
           <option value="youtube">YouTube</option>
           <option value="instagram">Instagram</option>
-        </select>
-        <Button size="sm" variant="secondary" type="submit">Filtrer</Button>
-      </form>
-      {!hasEnv("VOYAGE_API_KEY") && <p className="mb-4 rounded-md bg-amber-50 p-3 text-sm text-amber-900">VOYAGE_API_KEY absente : le regroupement par sujet est désactivé.</p>}
+        </NativeSelect>
+      </FilterForm>
+      {!hasEnv("VOYAGE_API_KEY") && <Notice variant="warning" className="mb-4">VOYAGE_API_KEY absente : le regroupement par sujet est désactivé.</Notice>}
       {(opps ?? []).length === 0 ? (
         <EmptyState title="Pas encore d'opportunités">Ajoutez des comptes suivis ; après la collecte, l&apos;enrichissement et le calcul des scores, les sujets apparaissent ici (recalcul chaque lundi ou à la demande).</EmptyState>
       ) : (
@@ -86,19 +106,16 @@ const Opportunities: ModuleScreen = async ({ brandId, searchParams }) => {
             const traits = (o.common_traits ?? []) as { label: string; share: number }[];
             return (
               <Card key={o.id}>
-                <CardContent className="space-y-2 pt-4">
+                <CardContent className="space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-lg font-semibold">{(o.topic_clusters as unknown as { label: string } | null)?.label || ev.get(o.evidence_video_ids[0] ?? "")?.title || "Sujet"}</span>
-                    <Badge>{o.score.toFixed(2)}</Badge>
-                    <Badge variant="outline">{o.platform}</Badge>
-                    {o.suggested_formats.map((f) => <Badge key={f} variant="secondary">{f}</Badge>)}
+                    <h2 className="text-lg font-semibold">{(o.topic_clusters as unknown as { label: string } | null)?.label || ev.get(o.evidence_video_ids[0] ?? "")?.title || "Sujet"}</h2>
+                    <Badge className="bg-selected text-selected-foreground">Score {fmtDecimal(o.score, 2)}</Badge>
+                    <Badge variant="outline">{platformLabel(o.platform)}</Badge>
+                    {o.suggested_formats.map((f) => <Badge key={f} variant="secondary">{formatLabel(f)}</Badge>)}
                     <span className="ml-auto text-xs text-muted-foreground">calculé {fmtDateTime(o.computed_at)}</span>
                   </div>
-                  <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                    <span>Force {c.F?.toFixed(2)}</span><span>Fraîcheur {c.R?.toFixed(2)}</span><span>Adéquation {c.A?.toFixed(2)}</span>
-                    <span>Saturation {c.Sat?.toFixed(2)}</span><span>Nouveauté {c.N?.toFixed(2)}</span>
-                    <span>{c.strongCount ?? 0} vidéos fortes sur {c.channels ?? 0} chaînes</span>
-                  </div>
+                  <ScoreBars components={c} />
+                  <p className="text-xs text-muted-foreground">{c.strongCount ?? 0} vidéos fortes sur {c.channels ?? 0} chaînes</p>
                   <div className="flex gap-2 overflow-x-auto">
                     {o.evidence_video_ids.slice(0, 3).map((id) => {
                       const v = ev.get(id);
@@ -120,10 +137,18 @@ const Opportunities: ModuleScreen = async ({ brandId, searchParams }) => {
                     </div>
                   )}
                   <div className="flex flex-wrap gap-2">
-                    <ActionButton size="sm" variant="secondary" action={generateAngleAction.bind(null, brandId, o.id)} pendingLabel="Génération…">
+                    <ActionMenu
+                      label="Créer un contenu"
+                      trigger="Créer un contenu"
+                      items={(["short", "long"] as const).map((f) => ({
+                        label: f === "short" ? "Format court" : "Format long",
+                        action: createContentFromOpportunityAction.bind(null, brandId, o.id, f),
+                        redirectTo: `/b/${brandId}/studio`,
+                      }))}
+                    />
+                    <ActionButton size="sm" variant="outline" action={generateAngleAction.bind(null, brandId, o.id)} pendingLabel="Génération…">
                       {angle ? "Nouvel angle" : "Proposer un angle"}
                     </ActionButton>
-                    <CreateButtons brandId={brandId} id={o.id} />
                     <ActionButton size="sm" variant="ghost" action={setOpportunityStatusAction.bind(null, brandId, o.id, "ignored")}>Ignorer</ActionButton>
                   </div>
                 </CardContent>
@@ -136,18 +161,6 @@ const Opportunities: ModuleScreen = async ({ brandId, searchParams }) => {
   );
 };
 
-function CreateButtons({ brandId, id }: { brandId: string; id: string }) {
-  return (
-    <>
-      {(["short", "long"] as const).map((f) => (
-        <ActionButton key={f} size="sm" action={createContentFromOpportunityAction.bind(null, brandId, id, f)} redirectTo={`/b/${brandId}/studio`}>
-          Créer un contenu {f === "short" ? "court" : "long"}
-        </ActionButton>
-      ))}
-    </>
-  );
-}
-
 const Outliers: ModuleScreen = async ({ brandId, searchParams }) => {
   const platform = typeof searchParams.platform === "string" ? searchParams.platform : "";
   const format = typeof searchParams.format === "string" ? searchParams.format : "";
@@ -157,18 +170,17 @@ const Outliers: ModuleScreen = async ({ brandId, searchParams }) => {
     <div>
       <PageHeader title="Veille" description="Vidéos des comptes suivis au-dessus de la médiane de leur propre chaîne (même format, même définition des vues)." />
       <Tabs brandId={brandId} active="outliers" />
-      <form method="get" className="mb-4 flex flex-wrap gap-2 text-sm">
-        <select name="platform" defaultValue={platform} className="rounded-md border bg-background px-2 py-1">
+      <FilterForm className="mb-4">
+        <NativeSelect aria-label="Plateforme" name="platform" defaultValue={platform}>
           <option value="">Toutes plateformes</option><option value="youtube">YouTube</option><option value="instagram">Instagram</option>
-        </select>
-        <select name="format" defaultValue={format} className="rounded-md border bg-background px-2 py-1">
-          <option value="">Tous formats</option><option value="long">Long</option><option value="short">Short</option><option value="reel">Reel</option><option value="carousel">Carrousel</option>
-        </select>
-        <select name="days" defaultValue={String(days)} className="rounded-md border bg-background px-2 py-1">
+        </NativeSelect>
+        <NativeSelect aria-label="Format" name="format" defaultValue={format}>
+          <option value="">Tous formats</option><option value="long">Long</option><option value="short">Court</option><option value="reel">Reel</option><option value="carousel">Carrousel</option>
+        </NativeSelect>
+        <NativeSelect aria-label="Période" name="days" defaultValue={String(days)}>
           <option value="7">7 jours</option><option value="30">30 jours</option><option value="90">90 jours</option><option value="365">1 an</option>
-        </select>
-        <Button size="sm" variant="secondary" type="submit">Filtrer</Button>
-      </form>
+        </NativeSelect>
+      </FilterForm>
       <VideoTable videos={videos} brandId={brandId} />
     </div>
   );
@@ -184,13 +196,15 @@ const Sources: ModuleScreen = async ({ brandId }) => {
         <Card>
           <CardHeader><CardTitle className="text-base">Ajouter un compte</CardTitle></CardHeader>
           <CardContent>
-            <ActionForm action={addSourceAction.bind(null, brandId)} resetOnSuccess className="flex flex-wrap gap-2">
-              <select name="platform" className="rounded-md border bg-background px-2 text-sm" defaultValue="youtube">
-                <option value="youtube">YouTube</option>
-                <option value="instagram">Instagram (pro)</option>
-              </select>
-              <Input name="input" placeholder="URL, @nom ou ID de chaîne" className="flex-1" />
-              <Button type="submit">Ajouter</Button>
+            <ActionForm action={addSourceAction.bind(null, brandId)} resetOnSuccess className="flex flex-wrap items-end gap-3">
+              <Field label="Plateforme" name="platform">
+                <NativeSelect name="platform" defaultValue="youtube">
+                  <option value="youtube">YouTube</option>
+                  <option value="instagram">Instagram (pro)</option>
+                </NativeSelect>
+              </Field>
+              <Field label="Compte" name="input" className="min-w-48 flex-1"><Input name="input" placeholder="URL, @nom ou ID de chaîne" /></Field>
+              <SubmitButton pendingLabel="Ajout…">Ajouter</SubmitButton>
             </ActionForm>
             <p className="mt-2 text-xs text-muted-foreground">TikTok : aucune API officielle ne permet de suivre des comptes concurrents.</p>
           </CardContent>
@@ -211,16 +225,30 @@ const Sources: ModuleScreen = async ({ brandId }) => {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {ch?.avatar_url ? <img src={ch.avatar_url} alt="" className="size-8 rounded-full" /> : <div className="size-8 rounded-full bg-muted" />}
               <div className="min-w-0 flex-1">
-                <div className="font-medium">{ch?.display_name ?? ch?.handle} <span className="text-muted-foreground">{ch?.handle}</span></div>
+                <div className="font-medium [overflow-wrap:anywhere]">{ch?.display_name ?? ch?.handle} <span className="text-muted-foreground">{ch?.handle}</span></div>
                 <div className="text-xs text-muted-foreground">
-                  {s.platform} · {fmtCompact(ch?.follower_count)} abonnés · classe {ch?.size_class ?? "?"} · collecté {fmtDateTime(ch?.last_collected_at)}
+                  {platformLabel(s.platform)} · {fmtCompact(ch?.follower_count)} abonnés · taille {ch?.size_class ? SIZE_LABELS[ch.size_class] : "inconnue"} · collecté {fmtDateTime(ch?.last_collected_at)}
                   {s.origin === "discovered" ? " · découvert" : ""}
                 </div>
                 {ch?.collect_error && <div className="text-xs text-destructive">{ch.collect_error}</div>}
               </div>
               {!s.active && <Badge variant="outline">en pause</Badge>}
-              <ActionButton size="sm" variant="ghost" action={toggleSourceAction.bind(null, brandId, s.id, !s.active)}>{s.active ? "Pause" : "Reprendre"}</ActionButton>
-              <ActionButton size="sm" variant="ghost" confirm="Retirer ce compte du suivi ?" action={removeSourceAction.bind(null, brandId, s.id)}>Retirer</ActionButton>
+              <ActionMenu
+                label={`Actions pour ${ch?.display_name ?? ch?.handle ?? "ce compte"}`}
+                items={[
+                  { label: s.active ? "Mettre en pause" : "Reprendre le suivi", action: toggleSourceAction.bind(null, brandId, s.id, !s.active) },
+                  {
+                    label: "Retirer du suivi",
+                    destructive: true,
+                    confirm: {
+                      title: `Retirer « ${ch?.display_name ?? ch?.handle ?? "ce compte"} » du suivi ?`,
+                      description: "Ses vidéos ne nourriront plus la veille de cette marque. Vous pourrez l'ajouter de nouveau.",
+                      confirmLabel: "Retirer le compte", cancelLabel: "Garder",
+                    },
+                    action: removeSourceAction.bind(null, brandId, s.id),
+                  },
+                ]}
+              />
             </div>
           );
         })}

@@ -7,12 +7,14 @@ import { countWords } from "@/core/embeddings/chunk";
 import { watchTimePerImpression } from "@/core/analytics/format";
 import type { ContentTabProps } from "@/core/modules/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { ActionForm } from "@/components/app/action-form";
+import { NativeSelect } from "@/components/ui/native-select";
+import { ActionForm, Field, SubmitButton } from "@/components/app/action-form";
+import { CheckboxField } from "@/components/app/checkbox-field";
 import { RetentionChart } from "@/components/app/charts";
 import { ScoreBadge } from "@/components/app/score-badge";
 import { primaryScores } from "@/core/engine/scores";
-import { fmtDuration, fmtInt, fmtPct } from "@/lib/format";
+import { platformLabel } from "@/lib/labels";
+import { fmtDecimal, fmtDuration, fmtInt, fmtPct } from "@/lib/format";
 import { linkPublicationAction } from "./actions";
 import type { ScriptBlock } from "@/prompts/schemas";
 
@@ -40,15 +42,17 @@ export default async function AnalysisTab({ brandId, contentId }: ContentTabProp
       <Card>
         <CardHeader><CardTitle className="text-base">Publication reliée</CardTitle></CardHeader>
         <CardContent>
-          <ActionForm action={linkPublicationAction.bind(null, brandId, contentId)} className="flex flex-wrap items-center gap-2">
-            <select name="videoId" className="max-w-md flex-1 rounded-md border bg-background px-2 py-2 text-sm" defaultValue="">
+          <ActionForm action={linkPublicationAction.bind(null, brandId, contentId)} className="flex flex-wrap items-end gap-3">
+            <Field label="Vidéo publiée" name="videoId" className="w-full max-w-md">
+              <NativeSelect name="videoId" className="w-full" defaultValue="">
               <option value="">Choisir une vidéo publiée…</option>
               {own.filter((v) => !linked.has(v.id)).map((v) => (
-                <option key={v.id} value={v.id}>{v.platform} · {v.title.slice(0, 70)}</option>
+                <option key={v.id} value={v.id}>{platformLabel(v.platform)} · {v.title.slice(0, 70)}</option>
               ))}
-            </select>
-            <label className="flex items-center gap-1 text-sm"><input type="checkbox" name="trial" /> Trial Reel</label>
-            <Button type="submit" variant="secondary">Relier</Button>
+            </NativeSelect>
+            </Field>
+            <CheckboxField name="trial">Trial Reel</CheckboxField>
+            <SubmitButton variant="secondary" pendingLabel="Liaison…">Relier</SubmitButton>
           </ActionForm>
         </CardContent>
       </Card>
@@ -76,7 +80,7 @@ export default async function AnalysisTab({ brandId, contentId }: ContentTabProp
                 <div><b>{fmtInt(m?.engaged_views ?? m?.views)}</b><div className="text-xs text-muted-foreground">vues {m?.engaged_views != null ? "engagées" : ""}</div></div>
                 <div><b>{fmtPct(m?.impressions_ctr != null ? Number(m.impressions_ctr) : null)}</b><div className="text-xs text-muted-foreground">taux de clic</div></div>
                 <div><b>{fmtDuration(m?.avg_view_duration_s != null ? Number(m.avg_view_duration_s) : null)}</b><div className="text-xs text-muted-foreground">durée moyenne</div></div>
-                <div><b>{wtpi != null ? `${wtpi.toFixed(1)} s` : "—"}</b><div className="text-xs text-muted-foreground">temps / impression</div></div>
+                <div><b>{wtpi != null ? `${fmtDecimal(wtpi)} s` : "—"}</b><div className="text-xs text-muted-foreground">temps / impression</div></div>
                 <div><b>{initial != null ? fmtPct(initial) : "—"}</b><div className="text-xs text-muted-foreground">{fmt === "short" ? "tenue à 3 s" : "tenue à 30 s"}</div></div>
                 <div><b>{fmtInt(m?.shares)}</b><div className="text-xs text-muted-foreground">partages</div></div>
               </div>
@@ -86,7 +90,7 @@ export default async function AnalysisTab({ brandId, contentId }: ContentTabProp
                   <ul className="text-sm">
                     {events.slice(0, 8).map((e) => (
                       <li key={`${e.kind}${e.index}`}>
-                        {e.kind === "drop" ? "Décrochage" : "Revisionnage"} à {e.index} % de la vidéo ({e.magnitude.toFixed(1)} pts)
+                        {e.kind === "drop" ? "Décrochage" : "Revisionnage"} à {e.index} % de la vidéo ({fmtDecimal(e.magnitude)} pts)
                         {e.blockId ? ` — bloc « ${labels.get(e.blockId) ?? e.blockId} »` : ""}
                       </li>
                     ))}

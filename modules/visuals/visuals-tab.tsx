@@ -3,8 +3,10 @@ import { getContent, scriptMaterial } from "@/core/contents/service";
 import { hasEnv } from "@/core/config/env";
 import type { ContentTabProps } from "@/core/modules/types";
 import { ActionButton } from "@/components/app/action-button";
+import { Notice } from "@/components/app/notice";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { fmtDecimal } from "@/lib/format";
 import { generatePlanAction, savePlanAction } from "./actions";
 import { deliverables, latestPlan, SHOT_LABELS } from "./plan";
 import { PlanEditor } from "./plan-editor";
@@ -20,7 +22,7 @@ export default async function VisualsTab({ brandId, contentId }: ContentTabProps
 
   return (
     <div className="space-y-4">
-      {!llm && <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">ANTHROPIC_API_KEY absente : le découpage automatique est désactivé.</p>}
+      {!llm && <Notice variant="warning">ANTHROPIC_API_KEY absente : le découpage automatique est désactivé.</Notice>}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Plan de tournage et de montage</CardTitle>
@@ -43,14 +45,14 @@ export default async function VisualsTab({ brandId, contentId }: ContentTabProps
 
       {plan && checks && (
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-base">Contrôles (v{plan.version})</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Contrôles (v{plan.version})</CardTitle></CardHeader>
           <CardContent className="space-y-1 text-sm">
             <p>
-              {plan.segments.length} séquences · {checks.totalSeconds} s · {checks.shotChanges} changements de plan · plan moyen {checks.averageShotSeconds ?? "—"} s · maximum autorisé {checks.maxShotSeconds} s
+              {plan.segments.length} séquences · {checks.totalSeconds} s · {checks.shotChanges} changements de plan · plan moyen {fmtDecimal(checks.averageShotSeconds)} s · maximum autorisé {checks.maxShotSeconds} s
             </p>
             <p className="text-xs text-muted-foreground">Moyens disponibles : {checks.allowed.map((a) => SHOT_LABELS[a] ?? a).join(", ")}</p>
-            {checks.issues.length === 0 ? <p className="text-emerald-700">✓ Aucun problème détecté</p> : (
-              <ul className="text-amber-800">{checks.issues.map((i, k) => <li key={k}>⚠ {i.message}</li>)}</ul>
+            {checks.issues.length === 0 ? <p className="text-success">✓ Aucun problème détecté</p> : (
+              <ul className="text-warning">{checks.issues.map((i, k) => <li key={k}>⚠ {i.message}</li>)}</ul>
             )}
           </CardContent>
         </Card>
@@ -58,7 +60,7 @@ export default async function VisualsTab({ brandId, contentId }: ContentTabProps
 
       {plan && (
         <Card>
-          <CardContent className="pt-6">
+          <CardContent>
             <PlanEditor key={plan.id} initial={plan.segments} flagged={flagged} save={savePlanAction.bind(null, brandId, contentId)} fileName={`plan-visuel-v${plan.version}`} />
           </CardContent>
         </Card>
@@ -67,7 +69,7 @@ export default async function VisualsTab({ brandId, contentId }: ContentTabProps
       {d && (
         <div className="grid gap-4 md:grid-cols-2">
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-base">Plans à tourner, par lieu</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-base">Plans à tourner, par lieu</CardTitle></CardHeader>
             <CardContent className="space-y-3 text-sm">
               {d.byLocation.length === 0 && <p className="text-muted-foreground">Aucun plan à tourner.</p>}
               {d.byLocation.map(([loc, items]) => (
@@ -81,7 +83,7 @@ export default async function VisualsTab({ brandId, contentId }: ContentTabProps
             </CardContent>
           </Card>
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-base">Visuels à trouver ou à créer</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-base">Visuels à trouver ou à créer</CardTitle></CardHeader>
             <CardContent className="text-sm">
               {d.toCreate.length === 0 ? <p className="text-muted-foreground">Rien à créer.</p> : (
                 <ul className="list-inside list-disc space-y-1 text-xs">

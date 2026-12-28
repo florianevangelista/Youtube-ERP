@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { ActionForm } from "@/components/app/action-form";
+import { ActionForm, Field, SubmitButton } from "@/components/app/action-form";
+import { CheckboxField } from "@/components/app/checkbox-field";
 import { FileUploadInput } from "@/components/app/file-upload-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/action";
 
@@ -21,75 +22,41 @@ export function AddItemForm({
   const [open, setOpen] = useState(false);
   if (!open) return <Button onClick={() => setOpen(true)} variant="outline">Ajouter une référence à la main</Button>;
   return (
-    <ActionForm action={action} resetOnSuccess className="w-full space-y-3 rounded-lg border p-4" onDone={() => setOpen(false)}>
-      {(pending) => (
-        <>
+    <ActionForm action={action} resetOnSuccess guard className="w-full space-y-3 rounded-lg border p-4" onDone={() => setOpen(false)}>
+      <>
           <div className="grid gap-3 md:grid-cols-4">
-            <div className="space-y-1">
-              <Label>Type</Label>
-              <select name="type" className="w-full rounded-md border bg-background px-2 py-2 text-sm" defaultValue="script">
+            <Field label="Type"><NativeSelect name="type" className="w-full" defaultValue="script">
                 {types.map(([v, l]) => (
                   <option key={v} value={v}>{l}</option>
                 ))}
-              </select>
-            </div>
-            <div className="space-y-1">
-              <Label>Plateforme</Label>
-              <select name="platform" className="w-full rounded-md border bg-background px-2 py-2 text-sm" defaultValue="">
+              </NativeSelect></Field>
+            <Field label="Plateforme"><NativeSelect name="platform" className="w-full" defaultValue="">
                 <option value="">Toutes</option>
                 <option value="youtube">YouTube</option>
                 <option value="instagram">Instagram</option>
                 <option value="tiktok">TikTok</option>
-              </select>
-            </div>
-            <div className="space-y-1">
-              <Label>Format (scripts)</Label>
-              <select name="format" className="w-full rounded-md border bg-background px-2 py-2 text-sm" defaultValue="">
+              </NativeSelect></Field>
+            <Field label="Format (scripts)"><NativeSelect name="format" className="w-full" defaultValue="">
                 <option value="">—</option>
                 <option value="short">Court</option>
                 <option value="long">Long</option>
-              </select>
-            </div>
-            <div className="space-y-1">
-              <Label>Durée réelle (s)</Label>
-              <Input name="durationS" type="number" min={0} />
-            </div>
+              </NativeSelect></Field>
+            <Field label="Durée réelle (s)"><Input name="durationS" type="number" min={0} /></Field>
           </div>
-          <div className="space-y-1">
-            <Label>Titre</Label>
-            <Input name="title" />
-          </div>
-          <div className="space-y-1">
-            <Label>Texte (script, accroche, titre…)</Label>
-            <Textarea name="contentText" rows={6} />
-          </div>
+          <Field label="Titre"><Input name="title" /></Field>
+          <Field label="Texte (script, accroche, titre…)"><Textarea name="contentText" rows={6} /></Field>
           <div className="grid gap-3 md:grid-cols-3">
-            <div className="space-y-1">
-              <Label>Fichier (image, PDF… 50 Mo max.)</Label>
-              <FileUploadInput brandId={brandId} kind="library" />
-            </div>
-            <div className="space-y-1">
-              <Label>Lien source</Label>
-              <Input name="sourceUrl" type="url" />
-            </div>
-            <div className="space-y-1">
-              <Label>Tags (séparés par des virgules)</Label>
-              <Input name="tags" />
-            </div>
+            <Field label="Fichier (image, PDF… 50 Mo max.)"><FileUploadInput brandId={brandId} kind="library" /></Field>
+            <Field label="Lien source"><Input name="sourceUrl" type="url" /></Field>
+            <Field label="Tags (séparés par des virgules)"><Input name="tags" /></Field>
           </div>
-          <div className="space-y-1">
-            <Label>Notes</Label>
-            <Input name="notes" />
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="isWinner" /> Référence gagnante
-          </label>
+          <Field label="Notes"><Input name="notes" /></Field>
+          <CheckboxField name="isWinner">Référence gagnante</CheckboxField>
           <div className="flex gap-2">
-            <Button type="submit" disabled={pending}>{pending ? "Ajout…" : "Ajouter"}</Button>
+            <SubmitButton pendingLabel="Ajout…">Ajouter</SubmitButton>
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Annuler</Button>
           </div>
         </>
-      )}
     </ActionForm>
   );
 }

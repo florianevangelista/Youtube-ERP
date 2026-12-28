@@ -5,9 +5,10 @@ import { LOCK_IN_LABELS } from "@/core/identities/format-templates";
 import type { ContentTabProps } from "@/core/modules/types";
 import type { ScriptCritique, ScriptPrep } from "@/prompts/schemas";
 import { ActionButton } from "@/components/app/action-button";
+import { Notice } from "@/components/app/notice";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { fmtDateTime } from "@/lib/format";
+import { fmtDateTime, fmtDecimal } from "@/lib/format";
 import type { ScriptSections } from "./context";
 import { PrepNotes, ScriptEditor, TransformControls } from "./script-editor";
 import {
@@ -32,6 +33,8 @@ const STAGE_LABELS: Record<string, string> = {
   transformed: "transformé",
 };
 
+const ORIGIN_LABELS: Record<string, string> = { generated: "généré", edited: "modifié à la main", final: "final" };
+
 export default async function ScriptTab({ brandId, contentId }: ContentTabProps) {
   const [content, versions] = await Promise.all([getContent(brandId, contentId), listScripts(brandId, contentId)]);
   if (!content) return null;
@@ -45,7 +48,7 @@ export default async function ScriptTab({ brandId, contentId }: ContentTabProps)
 
   return (
     <div className="space-y-4">
-      {!llm && <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">ANTHROPIC_API_KEY absente : la génération est désactivée, l&apos;édition manuelle reste possible.</p>}
+      {!llm && <Notice variant="warning">ANTHROPIC_API_KEY absente : la génération est désactivée, l&apos;édition manuelle reste possible.</Notice>}
 
       <Card>
         <CardHeader><CardTitle className="text-base">0. Préparation</CardTitle></CardHeader>
@@ -58,11 +61,11 @@ export default async function ScriptTab({ brandId, contentId }: ContentTabProps)
           {latestPrep && (
             <>
               <PrepNotes initial={(latestPrep.sections as ScriptSections).prepNotes ?? ""} save={savePrepNotesAction.bind(null, brandId, latestPrep.id)} />
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <ActionButton action={writeAction.bind(null, brandId, contentId, latestPrep.id)} disabled={!llm} pendingLabel="Écriture… (1 à 2 min)">
                   {current ? "Réécrire depuis la préparation" : "Valider et écrire le script"}
                 </ActionButton>
-                <ActionButton variant="ghost" action={prepareAction.bind(null, brandId, contentId)} disabled={!llm} pendingLabel="…">Refaire la préparation</ActionButton>
+                <ActionButton variant="ghost" action={prepareAction.bind(null, brandId, contentId)} disabled={!llm} pendingLabel="Préparation…">Refaire la préparation</ActionButton>
               </div>
             </>
           )}
@@ -73,21 +76,21 @@ export default async function ScriptTab({ brandId, contentId }: ContentTabProps)
         <Card>
           <CardHeader>
             <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-              Script v{current.version} <Badge variant="secondary">{STAGE_LABELS[sections.stage] ?? sections.stage}</Badge>
+              Script v{current.version} {sections.stage && <Badge variant="secondary">{STAGE_LABELS[sections.stage] ?? sections.stage}</Badge>}
               <span className="text-xs font-normal text-muted-foreground">{fmtDateTime(current.created_at)}</span>
-              <Link className="ml-auto text-sm font-normal underline" href={`/b/${brandId}/m/scripts/print/${contentId}`}>Livrable imprimable</Link>
+              <Link className="ml-auto text-sm font-normal underline pointer-coarse:py-3" href={`/b/${brandId}/m/scripts/print/${contentId}`}>Livrable imprimable</Link>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {checks && (
               <div className="rounded-md bg-muted p-3 text-sm">
                 <div className="mb-1 font-medium">Contrôles du code</div>
-                <div className="text-xs">{checks.wordCount} mots · ≈ {checks.estimatedSeconds} s à {checks.wordsPerMinute} mots/min · phrases {checks.sentenceLengthMean?.toFixed(1) ?? "—"} mots en moyenne · adresse : {checks.address}</div>
+                <div className="text-xs">{checks.wordCount} mots · ≈ {checks.estimatedSeconds} s à {checks.wordsPerMinute} mots/min · phrases {fmtDecimal(checks.sentenceLengthMean)} mots en moyenne · adresse : {checks.address}</div>
                 <ul className="mt-1 space-y-0.5">
                   {checks.issues.map((i) => (
-                    <li key={i.code} className={i.severity === "error" ? "text-destructive" : i.severity === "warning" ? "text-amber-700" : ""}>• {i.message}</li>
+                    <li key={i.code} className={i.severity === "error" ? "text-destructive" : i.severity === "warning" ? "text-warning" : ""}>• {i.message}</li>
                   ))}
-                  {checks.issues.length === 0 && <li className="text-green-700">• Aucun problème détecté.</li>}
+                  {checks.issues.length === 0 && <li className="text-success">• Aucun problème détecté.</li>}
                 </ul>
                 {checks.placeholders.length > 0 && <div className="mt-1 text-xs">Emplacements à remplir : {checks.placeholders.join(" ")}</div>}
               </div>
@@ -132,7 +135,7 @@ export default async function ScriptTab({ brandId, contentId }: ContentTabProps)
           <CardContent className="space-y-2 text-sm">
             <p>{critique.summary}</p>
             {critique.criteria.map((c) => (
-              <div key={c.id} className={`rounded-md border p-2 ${c.ok ? "" : "border-amber-300 bg-amber-50"}`}>
+              <div key={c.id} className={`rounded-md border p-2 ${c.ok ? "" : "border-warning/30 bg-warning-soft"}`}>
                 <div className="font-medium">{c.label} — {c.score}/10</div>
                 {!c.ok && <div>{c.issue}</div>}
                 {!c.ok && <div className="text-muted-foreground">Correction : {c.fix}</div>}
@@ -147,7 +150,7 @@ export default async function ScriptTab({ brandId, contentId }: ContentTabProps)
           <summary className="cursor-pointer text-muted-foreground">Historique ({versions.length} versions)</summary>
           <ul className="mt-2 space-y-1">
             {versions.map((v) => (
-              <li key={v.id}>v{v.version} · {STAGE_LABELS[(v.sections as ScriptSections).stage] ?? v.origin} · {v.origin} · {fmtDateTime(v.created_at)}{v.id === selectedVersion?.id ? " (dernière)" : ""}</li>
+              <li key={v.id}>v{v.version} · {STAGE_LABELS[(v.sections as ScriptSections).stage] ?? "script"} · {ORIGIN_LABELS[v.origin] ?? v.origin} · {fmtDateTime(v.created_at)}{v.id === selectedVersion?.id ? " (dernière)" : ""}</li>
             ))}
           </ul>
         </details>
@@ -160,7 +163,7 @@ function PrepView({ prep }: { prep: ScriptPrep | undefined }) {
   if (!prep) return null;
   return (
     <div className="space-y-2">
-      {prep.noveltyWarning && <p className="rounded-md bg-amber-50 p-2 text-amber-900">⚠ {prep.noveltyWarning}</p>}
+      {prep.noveltyWarning && <Notice variant="warning">{prep.noveltyWarning}</Notice>}
       <div><b>Avatar :</b> {prep.avatar.who} ({prep.avatar.level}) — douleur : {prep.avatar.pain}</div>
       <div><b>Titre :</b> {prep.title.text} — attente : {prep.title.expectation}</div>
       <div>
