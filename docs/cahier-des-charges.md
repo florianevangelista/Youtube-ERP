@@ -339,7 +339,7 @@ La bibliothèque est la matière première des outils ; les identités en sont l
 
 - Une bibliothèque par marque, classée par plateforme (YouTube, Instagram, TikTok ou toutes).
 - Types : script, accroche, titre, miniature, visuel (image ou capture de plan), sujet, format, autre.
-- Import d’une vidéo YouTube par lien : à partir de l’adresse seule, l’app récupère titre, description, tags, miniature, script, accroche, structure et style visuel, puis range chaque élément sous son type. L’analyse est partagée entre marques (jamais payée deux fois). Pas de capture d’image extraite de la vidéo : le style est décrit.
+- Import d’une vidéo YouTube par lien : à partir de l’adresse seule, l’app récupère titre, description, tags, miniature, script, accroche, structure et style visuel, puis range chaque élément sous son type. L’analyse est partagée entre marques (jamais payée deux fois). Pas de capture d’image extraite de la vidéo : le style est décrit. Finesse d’observation selon la durée : jusqu’à 5 images par seconde en haute résolution pour les vidéos de 3 min maximum, 2 images par seconde jusqu’à environ 10 min, puis 1, et moins au-delà d’une demi-heure.
 - Ajout : coller un texte, importer une image, coller un lien (l’app récupère titre, miniature et statistiques quand c’est une vidéo YouTube ou un compte suivi), ou bouton « Ajouter à la bibliothèque » depuis la veille.
 - Champs : titre, contenu, fichier, lien source, tags, notes, plateforme, case « référence gagnante », vidéo liée.
 - Indexation : chaque élément est découpé en passages (un script par section ou paragraphe, une accroche = un passage) puis vectorisé. Les images reçoivent une description par Claude, elle aussi vectorisée.
