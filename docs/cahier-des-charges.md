@@ -247,7 +247,7 @@ L’app n’utilise que les API officielles. Ce qui suit a été vérifié en d�
 
 ### Instagram
 
-- Connexion : compte professionnel (Créateur ou Entreprise) relié à une Page Facebook, via « Instagram API with Facebook Login ». C’est le mode de connexion compatible avec Business Discovery ([doc](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/business-discovery)). Permissions : `instagram_basic`, `instagram_manage_insights`, `pages_read_engagement`.
+- Connexion : compte professionnel (Créateur ou Entreprise) rattaché à un portefeuille business Meta, via « Instagram API with Unified Login », recommandée par Meta et seule à recevoir les nouveautés ([doc](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login)). Page Facebook facultative. Elle est compatible avec Business Discovery ([doc](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/business-discovery)). Permissions : `instagram_basic`, `instagram_manage_insights`, choisies dans une configuration du tableau de bord Meta. À confirmer : Meta présente `instagram_manage_messages` comme obligatoire dans la configuration standard ; l’app ne lit aucun message.
 - Données de la marque, par publication : `views`, `reach`, `likes`, `comments`, `saved`, `shares`, `reposts`, `ig_reels_avg_watch_time`, `ig_reels_video_view_total_time`, `reels_skip_rate` (part des vues abandonnées dans les 3 premières secondes ; métrique estimée, encore en développement chez Meta) ([doc](https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media/insights)).
 - Données du compte : certaines métriques sont indisponibles sous 100 abonnés et les données de compte ne sont conservées que 90 jours, d’où des captures régulières.
 - Autres comptes (Business Discovery) : par nom d’utilisateur, comptes professionnels uniquement. Nombre d’abonnés et de publications, puis pour chaque publication `comments_count`, `like_count` et `view_count` (Reels). Les comptes soumis à une limite d’âge ne renvoient rien.
@@ -264,7 +264,7 @@ L’app n’utilise que les API officielles. Ce qui suit a été vérifié en d�
 ### Démarches à lancer en semaine 1
 
 - [ ] Google Cloud : créer le projet, activer YouTube Data API v3 et YouTube Analytics API, configurer l’écran de consentement OAuth. À confirmer : en mode « Testing », les jetons de rafraîchissement expirent au bout de 7 jours ; passer l’app en production (application non vérifiée acceptable pour un usage personnel).
-- [ ] Meta for Developers : créer l’app, ajouter « Instagram API with Facebook Login », relier chaque compte Instagram professionnel à une Page Facebook. À confirmer : le mode développement suffit pour des comptes dont l’utilisateur a un rôle dans l’app.
+- [ ] Meta for Developers : créer l’app, l’associer à un portefeuille business, créer la configuration « API setup with Unified login » avec les statistiques, rattacher chaque compte Instagram professionnel au portefeuille. À confirmer : le mode développement suffit pour des comptes dont l’utilisateur a un rôle dans l’app.
 - [ ] TikTok for Developers : app avec Login Kit et Display API. TikTok API for Business : app pour l’Accounts API. Les validations peuvent prendre plusieurs jours.
 - [ ] Clés API Anthropic et Voyage AI.
 

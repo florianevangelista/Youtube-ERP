@@ -107,8 +107,6 @@ export type ConnectResult = {
     accountType: string | null;
     channel: ChannelInfo;
     metadata: Record<string, unknown>;
-    /** Some platforms (Instagram) use a per-account token. */
-    tokenOverride?: TokenSet;
   }[];
 };
 
@@ -121,6 +119,7 @@ export type AccountRef = {
 
 export interface PlatformAdapter {
   platform: Platform;
+  /** facebook_login = Facebook Login for Business, which Meta's unified login is built on. */
   authMethod: "google_oauth" | "facebook_login" | "tiktok_login_kit" | "tiktok_business";
   capabilities: Capabilities;
   /** Whether the environment variables needed to connect are set. */

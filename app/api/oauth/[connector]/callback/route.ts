@@ -37,7 +37,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ conn
   await requireBrandAccess(state.brandId, "editor");
   try {
     const result = await adapter.connect(code, `${appUrl()}/api/oauth/${connector}/callback`);
-    if (result.accounts.length === 0) return fail(state.brandId, "Aucun compte trouvé (Instagram : compte professionnel relié à une page Facebook requis).");
+    if (result.accounts.length === 0) return fail(state.brandId, "Aucun compte trouvé (Instagram : compte professionnel rattaché au portefeuille business choisi requis).");
     const saved = await saveConnection(state.brandId, adapter, result);
     const syncType = SYNC[adapter.platform];
     if (syncType) await enqueueJob(syncType, { platformAccountId: saved.id }, { brandId: state.brandId, dedupeKey: `${syncType}:${saved.id}` });
