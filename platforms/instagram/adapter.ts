@@ -116,6 +116,10 @@ export const instagramAdapter: PlatformAdapter = {
       redirect_uri: redirectUri,
       state,
       response_type: "code",
+      // Required for system user tokens; same parameters as the login URL Meta generates.
+      override_default_response_type: "true",
+      // Always lets the user pick the account instead of reusing the open Facebook session.
+      prompt: "login",
     });
     return `https://www.facebook.com/${version()}/dialog/oauth?${qs}`;
   },
