@@ -34,6 +34,7 @@ const envSchema = z.object({
   YOUTUBE_SEARCH_DAILY_LIMIT: optional,
   META_APP_ID: optional,
   META_APP_SECRET: optional,
+  META_CONFIG_ID: optional,
   META_GRAPH_VERSION: optional,
   INSTAGRAM_DAILY_CALL_LIMIT: optional,
   TIKTOK_CLIENT_KEY: optional,

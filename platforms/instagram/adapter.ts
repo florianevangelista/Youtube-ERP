@@ -5,23 +5,21 @@ import { instagramFormat } from "@/core/analytics/format";
 import { fetchJson, PlatformApiError } from "@/core/platforms/http";
 import type {
   AccountRef,
-  ChannelInfo,
   ConnectResult,
   OwnContentItem,
   OwnMetrics,
   PlatformAdapter,
-  TokenSet,
 } from "@/core/platforms/types";
 
 /**
- * Instagram Graph API through Facebook Login for Business (professional
- * accounts only). Version and metric names are à confirmer in the Meta
- * documentation when the app is configured.
+ * Instagram API with Unified Login (professional accounts only). It is built
+ * on Facebook Login for Business: the permissions are not listed in the URL,
+ * they live in the configuration created in the Meta dashboard.
  */
-const SCOPES = ["instagram_basic", "instagram_manage_insights", "pages_show_list", "pages_read_engagement", "business_management"];
+const REQUIRED_SCOPES = ["instagram_basic", "instagram_manage_insights"];
 
 function version(): string {
-  return serverEnv().META_GRAPH_VERSION ?? "v23.0";
+  return serverEnv().META_GRAPH_VERSION ?? "v27.0";
 }
 
 function graph(path: string): string {
@@ -33,6 +31,8 @@ export async function graphGet<T>(path: string, params: Record<string, string>, 
   const qs = new URLSearchParams({ ...params, access_token: token });
   return fetchJson<T>(`${graph(path)}?${qs}`, { label: `Instagram ${path.split("?")[0]}` });
 }
+
+type IgAccount = { id: string; username?: string; name?: string; profile_picture_url?: string; followers_count?: number; media_count?: number };
 
 type FbToken = { access_token: string; expires_in?: number };
 
@@ -76,14 +76,16 @@ export function mediaToItem(m: IgMedia): OwnContentItem {
   };
 }
 
-function longLived(t: FbToken): TokenSet {
-  return {
-    accessToken: t.access_token,
-    refreshToken: null,
-    expiresAt: t.expires_in ? new Date(Date.now() + t.expires_in * 1000) : null,
-    refreshExpiresAt: null,
-    scopes: SCOPES,
-  };
+/** Permissions really granted: a missing one would only show up later, as empty statistics. */
+async function grantedScopes(token: string): Promise<string[]> {
+  const { data } = await fetchJson<{ data?: { scopes?: string[] } }>(
+    `${graph("debug_token")}?${new URLSearchParams({
+      input_token: token,
+      access_token: `${requireEnv("META_APP_ID")}|${requireEnv("META_APP_SECRET")}`,
+    })}`,
+    { label: "Meta (autorisations)" },
+  );
+  return data?.scopes ?? [];
 }
 
 /** Insight metrics per media kind (à confirmer: names evolve between versions). */
@@ -101,79 +103,68 @@ export const instagramAdapter: PlatformAdapter = {
     discovery: false,
     metrics: ["vues", "portée", "likes", "commentaires", "partages", "enregistrements", "durée moyenne de visionnage"],
     limitations: [
-      "Comptes professionnels (Business ou Creator) uniquement, reliés à une page Facebook.",
+      "Comptes professionnels (Business ou Creator) uniquement, rattachés à un portefeuille business Meta.",
       "Pas de courbe de rétention par Reel.",
       "Comptes suivis via Business Discovery : likes et commentaires publics, vues non garanties (à confirmer).",
     ],
   },
-  isConfigured: () => hasEnv("META_APP_ID", "META_APP_SECRET"),
+  isConfigured: () => hasEnv("META_APP_ID", "META_APP_SECRET", "META_CONFIG_ID"),
   authorizationUrl(state, redirectUri) {
     const qs = new URLSearchParams({
       client_id: requireEnv("META_APP_ID"),
+      config_id: requireEnv("META_CONFIG_ID"),
       redirect_uri: redirectUri,
       state,
       response_type: "code",
-      scope: SCOPES.join(","),
     });
     return `https://www.facebook.com/${version()}/dialog/oauth?${qs}`;
   },
   async connect(code, redirectUri): Promise<ConnectResult> {
-    const short = await fetchJson<FbToken>(
+    const token = await fetchJson<FbToken>(
       `${graph("oauth/access_token")}?${new URLSearchParams({
         client_id: requireEnv("META_APP_ID"),
         client_secret: requireEnv("META_APP_SECRET"),
         redirect_uri: redirectUri,
         code,
       })}`,
-      { label: "Facebook OAuth" },
+      { label: "Connexion Meta" },
     );
-    const long = await fetchJson<FbToken>(
-      `${graph("oauth/access_token")}?${new URLSearchParams({
-        grant_type: "fb_exchange_token",
-        client_id: requireEnv("META_APP_ID"),
-        client_secret: requireEnv("META_APP_SECRET"),
-        fb_exchange_token: short.access_token,
-      })}`,
-      { label: "Facebook OAuth (jeton long)" },
+    const scopes = await grantedScopes(token.access_token);
+    const missing = REQUIRED_SCOPES.filter((s) => !scopes.includes(s));
+    if (missing.length > 0) {
+      throw new Error(`Autorisation manquante : ${missing.join(", ")}. Ajoutez-la à la configuration dans Meta for Developers, puis reconnectez le compte.`);
+    }
+    // One token covers every account shared by the business portfolio.
+    const shared = await graphGet<{ data?: IgAccount[] }>(
+      "me/assigned_instagram_accounts",
+      { fields: "id,username,name,profile_picture_url,followers_count,media_count", limit: "100" },
+      token.access_token,
     );
-    const userTokens = longLived(long);
-    const pages = await graphGet<{
-      data?: {
-        id: string;
-        name: string;
-        access_token: string;
-        instagram_business_account?: { id: string; username?: string; name?: string; profile_picture_url?: string; followers_count?: number; media_count?: number };
-      }[];
-    }>(
-      "me/accounts",
-      { fields: "id,name,access_token,instagram_business_account{id,username,name,profile_picture_url,followers_count,media_count}", limit: "100" },
-      userTokens.accessToken,
-    );
-    const accounts = (pages.data ?? [])
-      .filter((p) => p.instagram_business_account)
-      .map((p) => {
-        const ig = p.instagram_business_account!;
-        const channel: ChannelInfo = {
+    return {
+      tokens: {
+        accessToken: token.access_token,
+        refreshToken: null,
+        // Absent when the configuration asks for a token that never expires.
+        expiresAt: token.expires_in ? new Date(Date.now() + token.expires_in * 1000) : null,
+        refreshExpiresAt: null,
+        scopes,
+      },
+      accounts: (shared.data ?? []).map((ig) => ({
+        externalId: ig.id,
+        handle: ig.username ?? null,
+        displayName: ig.name ?? null,
+        accountType: "business",
+        channel: {
           externalId: ig.id,
           handle: ig.username ?? null,
           displayName: ig.name ?? ig.username ?? null,
           avatarUrl: ig.profile_picture_url ?? null,
           followerCount: ig.followers_count ?? null,
           mediaCount: ig.media_count ?? null,
-          metadata: { pageId: p.id },
-        };
-        return {
-          externalId: ig.id,
-          handle: ig.username ?? null,
-          displayName: ig.name ?? null,
-          accountType: "business",
-          channel,
-          metadata: { pageId: p.id, pageName: p.name },
-          // Page tokens derived from a long-lived user token do not expire.
-          tokenOverride: { accessToken: p.access_token, refreshToken: null, expiresAt: null, refreshExpiresAt: null, scopes: SCOPES },
-        };
-      });
-    return { tokens: userTokens, accounts };
+        },
+        metadata: {},
+      })),
+    };
   },
   async refreshToken() {
     throw new PlatformApiError("Les jetons Instagram se renouvellent en reconnectant le compte.", 400, null);

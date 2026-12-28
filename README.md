@@ -103,7 +103,7 @@ Toutes vont dans `.env.local` (jamais commité). Redémarrer `npm run dev` aprè
 | Gemini | `GEMINI_API_KEY` | Import d'une vidéo YouTube par lien dans la bibliothèque : script, accroche, structure, style visuel |
 | Voyage AI | `VOYAGE_API_KEY` | Embeddings : recherche dans la bibliothèque, quasi-doublons de titres, proximité de niche |
 | Google Cloud | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_API_KEY` | Connexion des chaînes YouTube (Data API v3 + Analytics API) et chaînes suivies |
-| Meta for Developers | `META_APP_ID`, `META_APP_SECRET` | Comptes Instagram professionnels et Business Discovery |
+| Meta for Developers | `META_APP_ID`, `META_APP_SECRET`, `META_CONFIG_ID` | Comptes Instagram professionnels et Business Discovery |
 | TikTok for Developers | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | Login Kit + Display API |
 | TikTok API for Business | `TIKTOK_BUSINESS_APP_ID`, `TIKTOK_BUSINESS_SECRET` | Statistiques détaillées des comptes Business |
 
@@ -117,7 +117,7 @@ URL de redirection OAuth à déclarer dans chaque console (remplacer `APP_URL` p
 Portées demandées :
 
 - YouTube : `youtube.readonly`, `yt-analytics.readonly`.
-- Instagram : `instagram_basic`, `instagram_manage_insights`, `pages_show_list`, `pages_read_engagement`, `business_management`.
+- Instagram : `instagram_basic`, `instagram_manage_insights`, à cocher dans la configuration « API setup with Unified login » de l'app Meta (son identifiant va dans `META_CONFIG_ID`).
 - TikTok : `user.info.basic`, `user.info.profile`, `user.info.stats`, `video.list`.
 
 Les modèles Claude se règlent dans `.env.local` (`CLAUDE_MODEL_OPUS`, `CLAUDE_MODEL_SONNET`, `CLAUDE_MODEL_HAIKU`) ou dans **Réglages globaux › Modèles**.

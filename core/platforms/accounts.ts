@@ -111,7 +111,7 @@ export async function saveConnection(brandId: string, adapter: PlatformAdapter, 
     .select("id")
     .single();
   if (error || !data) throw new Error(`Enregistrement du compte : ${error?.message}`);
-  await storeTokens(data.id, acc.tokenOverride ?? result.tokens);
+  await storeTokens(data.id, result.tokens);
   // A brand's own channel is not a "tracked" competitor: drop such links.
   await admin.from("tracked_sources").delete().eq("brand_id", brandId).eq("channel_id", channelId);
   await admin.from("alerts").update({ resolved_at: new Date().toISOString() }).eq("dedupe_key", `token_expired:${data.id}`);

@@ -17,7 +17,7 @@ export const ADAPTERS: Record<string, PlatformAdapter> = {
 
 export const CONNECTOR_LABELS: Record<string, string> = {
   youtube: "YouTube (Google)",
-  instagram: "Instagram (Facebook Login)",
+  instagram: "Instagram",
   tiktok: "TikTok (Login Kit)",
   "tiktok-business": "TikTok (compte Business)",
 };

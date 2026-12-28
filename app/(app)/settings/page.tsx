@@ -27,7 +27,7 @@ const CONFIG_GROUPS: { label: string; keys: EnvKey[] }[] = [
   { label: "Voyage AI (embeddings)", keys: ["VOYAGE_API_KEY"] },
   { label: "Gemini (analyse des vidéos par lien)", keys: ["GEMINI_API_KEY"] },
   { label: "YouTube (Google)", keys: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_API_KEY"] },
-  { label: "Instagram (Meta)", keys: ["META_APP_ID", "META_APP_SECRET"] },
+  { label: "Instagram (Meta)", keys: ["META_APP_ID", "META_APP_SECRET", "META_CONFIG_ID"] },
   { label: "TikTok", keys: ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"] },
   { label: "TikTok Business", keys: ["TIKTOK_BUSINESS_APP_ID", "TIKTOK_BUSINESS_SECRET"] },
 ];
