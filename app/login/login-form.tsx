@@ -25,7 +25,7 @@ export function LoginForm({
         <Label htmlFor="password">Mot de passe</Label>
         <Input id="password" name="password" type="password" autoComplete="current-password" defaultValue={defaults?.password} required />
       </div>
-      {state.error && <p className="text-sm text-destructive">{state.error}</p>}
+      {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
       <Button type="submit" className="w-full" disabled={pending}>
         {pending ? "Connexion…" : "Se connecter"}
       </Button>

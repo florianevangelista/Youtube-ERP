@@ -10,7 +10,7 @@ import { errorMessage, type ActionResult } from "@/lib/action";
 const schema = z.object({
   name: z.string().trim().min(1, "Nom requis").max(80),
   niche: z.string().trim().max(2000).default(""),
-  language: z.string().trim().min(2).max(5).default("fr"),
+  language: z.string().trim().min(2, "Code de langue attendu, par exemple « fr »").max(5, "Code de langue attendu, par exemple « fr »").default("fr"),
 });
 
 export async function createBrandAction(formData: FormData): Promise<ActionResult> {
@@ -24,7 +24,9 @@ export async function createBrandAction(formData: FormData): Promise<ActionResul
     brandId = data;
     if (input.niche) await enqueueJob("brand.embed", { brandId }, { brandId, dedupeKey: `brand.embed:${brandId}` });
   } catch (e) {
-    return { ok: false, error: e instanceof z.ZodError ? (e.issues[0]?.message ?? "Formulaire invalide") : errorMessage(e) };
+    if (!(e instanceof z.ZodError)) return { ok: false, error: errorMessage(e) };
+    const issue = e.issues[0];
+    return { ok: false, error: issue?.message ?? "Formulaire invalide", field: issue && String(issue.path[0]) };
   }
   redirect(`/b/${brandId}/settings?created=1`);
 }

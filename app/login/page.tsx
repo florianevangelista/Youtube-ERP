@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { localLoginDefaults } from "@/core/auth/local-login";
 import Link from "next/link";
 import { LoginForm } from "./login-form";
+
+export const metadata: Metadata = { title: "Connexion" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
