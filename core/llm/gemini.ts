@@ -3,7 +3,7 @@ import { z, type ZodType } from "zod";
 import { requireEnv } from "@/core/config/env";
 import { fetchJson } from "@/core/platforms/http";
 import { consumeQuota } from "@/core/quota";
-import { samplingFps } from "./video-sampling";
+import { videoSampling } from "./video-sampling";
 
 /**
  * Gemini API client, used only for what Claude cannot do: watch a public
@@ -37,6 +37,7 @@ export async function callGemini(params: {
   await consumeQuota("gemini_video", Math.max(1, Math.ceil(params.video.durationS / 60)));
   const schema = z.toJSONSchema(params.schema) as Record<string, unknown>;
   delete schema.$schema;
+  const sampling = videoSampling(params.video.durationS);
   const res = await fetchJson<GeminiResponse>(`${API}/models/${encodeURIComponent(params.model)}:generateContent`, {
     method: "POST",
     label: "Gemini",
@@ -53,7 +54,7 @@ export async function callGemini(params: {
               fileData: { fileUri: params.video.url, mimeType: "video/mp4" },
               // Explicit: videoMetadata is only accepted with static processing.
               mediaProcessing: "STATIC",
-              videoMetadata: { fps: samplingFps(params.video.durationS) },
+              videoMetadata: { fps: sampling.fps },
             },
             { text: params.user },
           ],
@@ -61,7 +62,7 @@ export async function callGemini(params: {
       ],
       generationConfig: {
         maxOutputTokens: params.maxTokens,
-        mediaResolution: "MEDIA_RESOLUTION_LOW",
+        mediaResolution: sampling.resolution === "high" ? "MEDIA_RESOLUTION_HIGH" : "MEDIA_RESOLUTION_LOW",
         thinkingConfig: { thinkingLevel: "LOW" },
         responseFormat: { text: { mimeType: "APPLICATION_JSON", schema } },
       },

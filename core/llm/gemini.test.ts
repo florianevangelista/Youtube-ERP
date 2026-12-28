@@ -10,7 +10,7 @@ import { callGemini } from "./gemini";
 afterEach(() => vi.unstubAllGlobals());
 
 const call = () =>
-  callGemini({ model: "gemini-test", system: "s", user: "u", video: { url: "https://www.youtube.com/watch?v=9hE5-98ZeCg", durationS: 600 }, schema: z.object({ a: z.string() }), maxTokens: 100 });
+  callGemini({ model: "gemini-test", system: "s", user: "u", video: { url: "https://www.youtube.com/watch?v=9hE5-98ZeCg", durationS: 1038 }, schema: z.object({ a: z.string() }), maxTokens: 100 });
 
 function reply(body: unknown) {
   const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify(body)));
