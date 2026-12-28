@@ -32,7 +32,7 @@ afterEach(() => vi.unstubAllGlobals());
 it("opens the login with the configuration, without listing permissions nor the secret", () => {
   const url = new URL(instagramAdapter.authorizationUrl("nonce", REDIRECT));
   expect(url.origin + url.pathname).toBe("https://www.facebook.com/v27.0/dialog/oauth");
-  expect(Object.fromEntries(url.searchParams)).toEqual({ client_id: "app", config_id: "cfg", redirect_uri: REDIRECT, state: "nonce", response_type: "code" });
+  expect(Object.fromEntries(url.searchParams)).toEqual({ client_id: "app", config_id: "cfg", redirect_uri: REDIRECT, state: "nonce", response_type: "code", override_default_response_type: "true", prompt: "login" });
 });
 
 it("returns the accounts shared by the portfolio with a token that does not expire", async () => {
